@@ -22,6 +22,15 @@ var endlessBindings = []binding{
 	{"q / esc", "quit"},
 }
 
+var referenceBindings = []binding{
+	{"j / k", "scroll down / up a line"},
+	{"ctrl+d / ctrl+u", "scroll half a page"},
+	{"} / {", "next / previous category"},
+	{"g / G", "jump to top / bottom"},
+	{"?", "toggle this help"},
+	{"q / esc", "leave the Reference"},
+}
+
 var setupBindings = []binding{
 	{"j / k", "move up and down"},
 	{"h / l", "choose an option, switch column"},

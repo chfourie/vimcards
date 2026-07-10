@@ -45,6 +45,21 @@ func TestSaveThenLoadRoundTripsLastUsedSettings(t *testing.T) {
 	}
 }
 
+func TestSaveThenLoadRoundTripsReferenceActivity(t *testing.T) {
+	dir := t.TempDir()
+	saved := Settings{
+		Activity:   core.ActivityReference,
+		FirstSide:  core.FirstSideDescription,
+		Categories: []string{"motions"},
+	}
+	if err := Save(dir, saved); err != nil {
+		t.Fatalf("Save returned error: %v", err)
+	}
+	if got := Load(dir); !reflect.DeepEqual(got, saved) {
+		t.Errorf("Load after Save = %+v, want %+v", got, saved)
+	}
+}
+
 func TestLoadReadsPreRenameStyleKeyBackwardCompatibly(t *testing.T) {
 	dir := t.TempDir()
 	// A settings file written before the "drill style" -> "activity" rename,

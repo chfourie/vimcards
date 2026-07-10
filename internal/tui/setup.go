@@ -28,8 +28,12 @@ var (
 )
 
 var (
-	activityOptions  = []core.Activity{core.ActivityDeckRun, core.ActivityEndless}
-	activityLabels   = map[core.Activity]string{core.ActivityDeckRun: "Deck Run", core.ActivityEndless: "Endless Mode"}
+	activityOptions = []core.Activity{core.ActivityDeckRun, core.ActivityEndless, core.ActivityReference}
+	activityLabels  = map[core.Activity]string{
+		core.ActivityDeckRun:   "Deck Run",
+		core.ActivityEndless:   "Endless Mode",
+		core.ActivityReference: "Reference",
+	}
 	firstSideOptions = []core.FirstSide{core.FirstSideDescription, core.FirstSideKeys, core.FirstSideRandom}
 )
 
@@ -215,6 +219,12 @@ func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if m.activity == core.ActivityReference {
+		ref := NewReference(core.Reference(m.deck, scope))
+		ref.width, ref.height = m.width, m.height
+		return ref, nil
+	}
+
 	if m.activity == core.ActivityEndless {
 		drill := NewEndless(core.NewEndlessRun(scoped, m.src, m.first))
 		drill.width, drill.height = m.width, m.height
@@ -284,7 +294,7 @@ func (m SetupModel) menuView() string {
 	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  set up your drill")
 
 	activityRow := m.fieldRow(0, "Activity", activityChoices(m.activity))
-	firstRow := m.fieldRow(1, "First side", firstSideChoices(m.first))
+	firstRow := m.firstSideRow()
 
 	sections := []string{
 		header,
@@ -311,6 +321,22 @@ func (m SetupModel) menuView() string {
 // when the row is focused.
 func (m SetupModel) fieldRow(index int, label, choices string) string {
 	return m.cursorMarker(index) + fieldLabel.Render(label) + choices
+}
+
+// firstSideRow renders the First side field, dimmed and annotated when the
+// Reference activity is selected: First side is a drill-only setting and has
+// no effect on a read-only Reference.
+func (m SetupModel) firstSideRow() string {
+	if m.activity == core.ActivityReference {
+		label := lipgloss.NewStyle().Foreground(faint).Width(14).Render("First side")
+		choices := make([]string, len(firstSideOptions))
+		for i, opt := range firstSideOptions {
+			choices[i] = faintStyle.Render("○ " + string(opt))
+		}
+		note := faintStyle.Render(strings.Join(choices, "   ") + "   (not used by Reference)")
+		return m.cursorMarker(1) + label + note
+	}
+	return m.fieldRow(1, "First side", firstSideChoices(m.first))
 }
 
 func (m SetupModel) cursorMarker(index int) string {

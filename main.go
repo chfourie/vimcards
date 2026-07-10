@@ -15,11 +15,25 @@ import (
 	"github.com/chfourie/vimcards/internal/tui"
 )
 
+// categoryFlags collects a repeatable -cat flag into a category scope, e.g.
+// -cat "visual mode" -cat "windows/panes".
+type categoryFlags []string
+
+func (c *categoryFlags) String() string { return fmt.Sprint([]string(*c)) }
+
+func (c *categoryFlags) Set(value string) error {
+	*c = append(*c, value)
+	return nil
+}
+
 func main() {
 	firstFlag := flag.String("first", "description",
 		"first side to present each card on: description, keys, or random")
 	endlessFlag := flag.Bool("endless", false,
 		"run Endless Mode: a random card forever, with repeats, instead of a Deck Run")
+	var catFlags categoryFlags
+	flag.Var(&catFlags, "cat",
+		"restrict the drill to a category; repeatable to union categories (default: whole deck)")
 	flag.Parse()
 
 	firstSide, err := core.ParseFirstSide(*firstFlag)
@@ -29,6 +43,12 @@ func main() {
 	}
 
 	d, err := deck.Sample()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
+		os.Exit(1)
+	}
+
+	d, err = core.Scope(d, catFlags)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
 		os.Exit(1)

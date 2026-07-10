@@ -42,10 +42,19 @@ func main() {
 		os.Exit(1)
 	}
 
-	d, err := deck.Sample()
+	configDir, err := deck.ConfigDir()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
 		os.Exit(1)
+	}
+
+	d, deckPath, seeded, err := deck.Load(configDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
+		os.Exit(1)
+	}
+	if seeded {
+		fmt.Printf("vimcards: created your deck at %s\n", deckPath)
 	}
 
 	d, err = core.Scope(d, catFlags)

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -15,13 +16,23 @@ import (
 )
 
 func main() {
+	firstFlag := flag.String("first", "description",
+		"first side to present each card on: description, keys, or random")
+	flag.Parse()
+
+	firstSide, err := core.ParseFirstSide(*firstFlag)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
+		os.Exit(1)
+	}
+
 	d, err := deck.Sample()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
 		os.Exit(1)
 	}
 
-	run := core.NewDeckRun(d, rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	run := core.NewDeckRun(d, rand.NewPCG(rand.Uint64(), rand.Uint64()), firstSide)
 
 	program := tea.NewProgram(tui.New(run), tea.WithAltScreen())
 	if _, err := program.Run(); err != nil {

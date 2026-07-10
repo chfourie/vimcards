@@ -7,22 +7,49 @@ import "math/rand/v2"
 // missed-it re-queues it at the end of the run. The run ends only once every
 // card has been got once. Runs are ephemeral: abandoning one loses nothing.
 type DeckRun struct {
-	queue    []Card
-	flipped  bool
-	total    int
-	gotten   int
-	requeued int
+	queue       []Card
+	firstSide   FirstSide
+	rng         *rand.Rand
+	currentSide Side
+	flipped     bool
+	total       int
+	gotten      int
+	requeued    int
 }
 
 // NewDeckRun starts a Deck Run over deck, shuffled with the given random
-// source. The source is injectable so tests can seed it deterministically.
-func NewDeckRun(deck Deck, src rand.Source) *DeckRun {
+// source, presenting each card's first side per firstSide. The source is
+// injectable so tests can seed it deterministically; it also drives the
+// per-card side draw when firstSide is random.
+func NewDeckRun(deck Deck, src rand.Source, firstSide FirstSide) *DeckRun {
 	queue := make([]Card, len(deck))
 	copy(queue, deck)
-	rand.New(src).Shuffle(len(queue), func(i, j int) {
+	rng := rand.New(src)
+	rng.Shuffle(len(queue), func(i, j int) {
 		queue[i], queue[j] = queue[j], queue[i]
 	})
-	return &DeckRun{queue: queue, total: len(queue)}
+	r := &DeckRun{queue: queue, firstSide: firstSide, rng: rng, total: len(queue)}
+	if len(queue) > 0 {
+		r.currentSide = r.resolveSide()
+	}
+	return r
+}
+
+// resolveSide decides the side to present for whichever card is now at the
+// front of the queue. For "random" it draws independently every time it is
+// called, so a re-queued card is not stuck on the side it showed before.
+func (r *DeckRun) resolveSide() Side {
+	switch r.firstSide {
+	case FirstSideKeys:
+		return SideKeys
+	case FirstSideRandom:
+		if r.rng.IntN(2) == 0 {
+			return SideDescription
+		}
+		return SideKeys
+	default:
+		return SideDescription
+	}
 }
 
 // Current returns the card being drilled, or ok=false when the run is done.
@@ -33,10 +60,24 @@ func (r *DeckRun) Current() (card Card, ok bool) {
 	return r.queue[0], true
 }
 
-// Flipped reports whether the current card shows its keys side.
+// CurrentSide reports which side the current card was dealt on: the side
+// shown before Flip() is called.
+func (r *DeckRun) CurrentSide() Side { return r.currentSide }
+
+// VisibleSide reports the side actually on display right now, accounting
+// for whether the card has been flipped.
+func (r *DeckRun) VisibleSide() Side {
+	if r.flipped {
+		return r.currentSide.other()
+	}
+	return r.currentSide
+}
+
+// Flipped reports whether the current card has been flipped to its other
+// side.
 func (r *DeckRun) Flipped() bool { return r.flipped }
 
-// Flip reveals the keys side of the current card.
+// Flip reveals the current card's other side.
 func (r *DeckRun) Flip() {
 	if r.Done() {
 		return
@@ -61,6 +102,9 @@ func (r *DeckRun) Grade(gotIt bool) {
 		r.requeued++
 	}
 	r.flipped = false
+	if !r.Done() {
+		r.currentSide = r.resolveSide()
+	}
 }
 
 // Done reports whether every card in the run has been got once.

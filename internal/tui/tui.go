@@ -111,15 +111,18 @@ func (m Model) cardView() string {
 	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  Deck Run")
 
 	var face, sideLabel, hint string
-	if m.run.Flipped() {
+	if m.run.VisibleSide() == core.SideKeys {
 		face = keysFace(card)
 		sideLabel = "keys side"
+	} else {
+		face = descriptionFace(card)
+		sideLabel = "description side"
+	}
+	if m.run.Flipped() {
 		hint = keyHint("y", "got it") + faintStyle.Render("   ·   ") +
 			keyHint("n", "missed it") + faintStyle.Render("   ·   ") +
 			keyHint("q", "quit")
 	} else {
-		face = descriptionFace(card)
-		sideLabel = "description side"
 		hint = keyHint("space/enter", "flip") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
 	}
 

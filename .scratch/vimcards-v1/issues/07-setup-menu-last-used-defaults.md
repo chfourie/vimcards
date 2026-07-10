@@ -1,6 +1,6 @@
 # 07 — Setup menu with last-used defaults
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 

@@ -1,6 +1,6 @@
 # 03 — First side: description, keys, or random per card
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 

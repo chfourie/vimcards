@@ -1,6 +1,6 @@
 # 04 — Endless Mode
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 

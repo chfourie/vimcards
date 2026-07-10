@@ -1,6 +1,6 @@
 # 06 — Deck seeding and validation UX
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 

@@ -1,6 +1,6 @@
 # 02 — Self-grade and missed-card re-queue
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 

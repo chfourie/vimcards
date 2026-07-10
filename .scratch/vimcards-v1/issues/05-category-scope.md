@@ -1,6 +1,6 @@
 # 05 — Category scope
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 

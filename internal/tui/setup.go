@@ -1,0 +1,423 @@
+package tui
+
+import (
+	"math/rand/v2"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/chfourie/vimcards/internal/core"
+)
+
+// setupCatColumns is the number of columns the category picker lays its
+// checkboxes out in, ordered column-major so the alphabetical flow reads
+// down each column.
+const setupCatColumns = 2
+
+var (
+	cursorStyle   = lipgloss.NewStyle().Bold(true).Foreground(accent)
+	choiceOn      = lipgloss.NewStyle().Bold(true).Foreground(accent)
+	choiceOff     = lipgloss.NewStyle().Foreground(subtle)
+	fieldLabel    = lipgloss.NewStyle().Foreground(text).Width(14)
+	checkOnStyle  = lipgloss.NewStyle().Foreground(goodCol)
+	checkOffStyle = lipgloss.NewStyle().Foreground(faint)
+	catOnStyle    = lipgloss.NewStyle().Foreground(text)
+	catOffStyle   = lipgloss.NewStyle().Foreground(subtle)
+	noticeStyle   = lipgloss.NewStyle().Foreground(warnCol)
+)
+
+var (
+	styleOptions     = []core.DrillStyle{core.StyleDeckRun, core.StyleEndless}
+	styleLabels      = map[core.DrillStyle]string{core.StyleDeckRun: "Deck Run", core.StyleEndless: "Endless Mode"}
+	firstSideOptions = []core.FirstSide{core.FirstSideDescription, core.FirstSideKeys, core.FirstSideRandom}
+)
+
+// SetupModel is the Bubble Tea model for the setup menu, the menu-first
+// launch experience: drill style, first side, and a category multi-select
+// derived from the deck, pre-filled from the last-used settings so the
+// habitual path is `vimcards` + enter. Like the drill models it is a thin
+// view: scope filtering and drill construction stay in core, and persisting
+// the chosen settings is delegated to the injected onStart callback.
+type SetupModel struct {
+	deck    core.Deck
+	src     rand.Source
+	onStart func(style core.DrillStyle, first core.FirstSide, scope []string)
+
+	style core.DrillStyle
+	first core.FirstSide
+
+	cats     []string // every category in the deck, sorted
+	counts   map[string]int
+	selected map[string]bool
+
+	// cursor walks a flat item list: 0 = drill style, 1 = first side,
+	// 2..2+len(cats) = the category grid in column-major order.
+	cursor        int
+	notice        string
+	showHelp      bool
+	width, height int
+}
+
+// NewSetup returns the setup menu over deck, pre-selecting the last-used
+// style, first side, and scope (nil scope = whole deck, all categories
+// selected). When the user starts the drill it calls onStart with the chosen
+// settings — the hook for persisting them as the next launch's defaults —
+// then hands the program over to the matching drill model, built with src.
+func NewSetup(deck core.Deck, src rand.Source, style core.DrillStyle, first core.FirstSide,
+	scope []string, onStart func(core.DrillStyle, core.FirstSide, []string)) SetupModel {
+
+	cats := core.Categories(deck)
+	counts := make(map[string]int, len(cats))
+	for _, card := range deck {
+		for _, c := range card.Categories {
+			counts[c]++
+		}
+	}
+
+	selected := make(map[string]bool, len(cats))
+	if len(scope) == 0 {
+		for _, c := range cats {
+			selected[c] = true
+		}
+	} else {
+		for _, c := range scope {
+			selected[c] = true
+		}
+	}
+
+	return SetupModel{
+		deck: deck, src: src, onStart: onStart,
+		style: style, first: first,
+		cats: cats, counts: counts, selected: selected,
+	}
+}
+
+func (m SetupModel) Init() tea.Cmd { return nil }
+
+func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+	case tea.KeyMsg:
+		if m.showHelp {
+			switch msg.String() {
+			case "ctrl+c":
+				return m, tea.Quit
+			case "?", "esc", "q", " ", "enter":
+				m.showHelp = false
+			}
+			return m, nil
+		}
+		m.notice = ""
+		switch msg.String() {
+		case "q", "esc", "ctrl+c":
+			return m, tea.Quit
+		case "?":
+			m.showHelp = true
+		case "j", "down":
+			if m.cursor < m.lastItem() {
+				m.cursor++
+			}
+		case "k", "up":
+			if m.cursor > 0 {
+				m.cursor--
+			}
+		case "g":
+			m.cursor = 0
+		case "G":
+			m.cursor = m.lastItem()
+		case "h", "left":
+			m.horizontal(-1)
+		case "l", "right":
+			m.horizontal(+1)
+		case " ":
+			m.toggle()
+		case "a":
+			m.toggleAll()
+		case "enter":
+			return m.startDrill()
+		}
+	}
+	return m, nil
+}
+
+// lastItem is the flat index of the final navigable item.
+func (m SetupModel) lastItem() int { return 1 + len(m.cats) }
+
+// catRows is the height of the category grid.
+func (m SetupModel) catRows() int {
+	return (len(m.cats) + setupCatColumns - 1) / setupCatColumns
+}
+
+// horizontal moves the selection on a field row (choosing among its
+// options), or jumps the cursor across category columns.
+func (m *SetupModel) horizontal(dir int) {
+	switch m.cursor {
+	case 0:
+		m.style = cycle(styleOptions, m.style, dir)
+	case 1:
+		m.first = cycle(firstSideOptions, m.first, dir)
+	default:
+		cat := m.cursor - 2 + dir*m.catRows()
+		if cat >= 0 && cat < len(m.cats) {
+			m.cursor = cat + 2
+		}
+	}
+}
+
+// toggle flips the category under the cursor, or advances the option on a
+// field row so space "does the obvious thing" everywhere.
+func (m *SetupModel) toggle() {
+	switch m.cursor {
+	case 0:
+		m.style = cycle(styleOptions, m.style, +1)
+	case 1:
+		m.first = cycle(firstSideOptions, m.first, +1)
+	default:
+		cat := m.cats[m.cursor-2]
+		m.selected[cat] = !m.selected[cat]
+	}
+}
+
+// toggleAll selects every category, or clears them all when everything is
+// already selected.
+func (m *SetupModel) toggleAll() {
+	all := true
+	for _, c := range m.cats {
+		if !m.selected[c] {
+			all = false
+			break
+		}
+	}
+	for _, c := range m.cats {
+		m.selected[c] = !all
+	}
+}
+
+// startDrill confirms the menu: it reports the chosen settings through
+// onStart and swaps in the drill model for the selected style, scoped per
+// the category selection.
+func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
+	scope := m.scope()
+	if len(scope) == 0 && !m.allSelected() {
+		m.notice = "select at least one category to drill"
+		return m, nil
+	}
+
+	if m.onStart != nil {
+		m.onStart(m.style, m.first, scope)
+	}
+
+	scoped, err := core.Scope(m.deck, scope)
+	if err != nil { // unreachable: scope is drawn from the deck's own categories
+		m.notice = err.Error()
+		return m, nil
+	}
+
+	if m.style == core.StyleEndless {
+		drill := NewEndless(core.NewEndlessRun(scoped, m.src, m.first))
+		drill.width, drill.height = m.width, m.height
+		return drill, nil
+	}
+	drill := New(core.NewDeckRun(scoped, m.src, m.first))
+	drill.width, drill.height = m.width, m.height
+	return drill, nil
+}
+
+// scope is the category scope the current selection stands for: nil (the
+// whole deck) when everything is selected, else the selected categories.
+// Persisting all-selected as "whole deck" keeps categories added to the deck
+// later in scope by default.
+func (m SetupModel) scope() []string {
+	if m.allSelected() {
+		return nil
+	}
+	var scope []string
+	for _, c := range m.cats {
+		if m.selected[c] {
+			scope = append(scope, c)
+		}
+	}
+	return scope
+}
+
+func (m SetupModel) allSelected() bool {
+	for _, c := range m.cats {
+		if !m.selected[c] {
+			return false
+		}
+	}
+	return true
+}
+
+// inScopeCards counts the cards the current selection would drill.
+func (m SetupModel) inScopeCards() int {
+	if m.allSelected() {
+		return len(m.deck)
+	}
+	scope := m.scope()
+	if len(scope) == 0 {
+		return 0
+	}
+	scoped, err := core.Scope(m.deck, scope)
+	if err != nil {
+		return 0
+	}
+	return len(scoped)
+}
+
+func (m SetupModel) View() string {
+	var view string
+	if m.showHelp {
+		view = helpView("setup", setupBindings)
+	} else {
+		view = m.menuView()
+	}
+	if m.width == 0 || m.height == 0 {
+		return view
+	}
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
+}
+
+func (m SetupModel) menuView() string {
+	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  set up your drill")
+
+	styleRow := m.fieldRow(0, "Drill style", styleChoices(m.style))
+	firstRow := m.fieldRow(1, "First side", firstSideChoices(m.first))
+
+	sections := []string{
+		header,
+		"",
+		styleRow,
+		firstRow,
+		"",
+		m.categoriesHeader(),
+		m.categoriesGrid(),
+		"",
+	}
+
+	if m.notice != "" {
+		sections = append(sections, noticeStyle.Render(m.notice))
+	} else {
+		sections = append(sections, m.hints())
+	}
+
+	return lipgloss.JoinVertical(lipgloss.Left, sections...)
+}
+
+// fieldRow renders a horizontal choice field ("Drill style   Deck Run
+// Endless Mode") with the selected option picked out and a cursor marker
+// when the row is focused.
+func (m SetupModel) fieldRow(index int, label, choices string) string {
+	return m.cursorMarker(index) + fieldLabel.Render(label) + choices
+}
+
+func (m SetupModel) cursorMarker(index int) string {
+	if m.cursor == index {
+		return cursorStyle.Render("❯ ")
+	}
+	return "  "
+}
+
+func styleChoices(current core.DrillStyle) string {
+	parts := make([]string, len(styleOptions))
+	for i, opt := range styleOptions {
+		parts[i] = renderChoice(styleLabels[opt], opt == current)
+	}
+	return strings.Join(parts, "   ")
+}
+
+func firstSideChoices(current core.FirstSide) string {
+	parts := make([]string, len(firstSideOptions))
+	for i, opt := range firstSideOptions {
+		parts[i] = renderChoice(string(opt), opt == current)
+	}
+	return strings.Join(parts, "   ")
+}
+
+func renderChoice(label string, selected bool) string {
+	if selected {
+		return choiceOn.Render("● " + label)
+	}
+	return choiceOff.Render("○ " + label)
+}
+
+func (m SetupModel) categoriesHeader() string {
+	selected := 0
+	for _, c := range m.cats {
+		if m.selected[c] {
+			selected++
+		}
+	}
+	summary := itoa(selected) + " of " + itoa(len(m.cats)) + " selected  ·  " +
+		itoa(m.inScopeCards()) + " cards in scope"
+	style := dimStyle
+	if selected == 0 {
+		style = noticeStyle
+	}
+	return "  " + fieldLabel.Render("Categories") + style.Render(summary)
+}
+
+// categoriesGrid renders the category multi-select as a column-major
+// checkbox grid: every category present in the deck, with its card count.
+func (m SetupModel) categoriesGrid() string {
+	rows := m.catRows()
+	nameWidth, countWidth := 0, 0
+	for _, c := range m.cats {
+		if w := lipgloss.Width(c); w > nameWidth {
+			nameWidth = w
+		}
+		if w := len(itoa(m.counts[c])); w > countWidth {
+			countWidth = w
+		}
+	}
+
+	lines := make([]string, rows)
+	for row := 0; row < rows; row++ {
+		var cells []string
+		for col := 0; col < setupCatColumns; col++ {
+			i := col*rows + row
+			if i >= len(m.cats) {
+				break
+			}
+			cells = append(cells, m.categoryCell(i, nameWidth, countWidth))
+		}
+		lines[row] = strings.Join(cells, "      ")
+	}
+	return lipgloss.JoinVertical(lipgloss.Left, lines...)
+}
+
+func (m SetupModel) categoryCell(i, nameWidth, countWidth int) string {
+	cat := m.cats[i]
+
+	check, name := checkOffStyle.Render("· "), catOffStyle
+	if m.selected[cat] {
+		check, name = checkOnStyle.Render("✓ "), catOnStyle
+	}
+
+	pad := strings.Repeat(" ", nameWidth-lipgloss.Width(cat)+2)
+	count := strings.Repeat(" ", countWidth-len(itoa(m.counts[cat]))) + itoa(m.counts[cat])
+
+	return m.cursorMarker(i+2) + check + name.Render(cat) + pad + faintStyle.Render(count)
+}
+
+func (m SetupModel) hints() string {
+	sep := faintStyle.Render("   ·   ")
+	return keyHint("j/k/h/l", "move") + sep +
+		keyHint("space", "toggle") + sep +
+		keyHint("a", "all") + sep +
+		keyHint("enter", "start") + sep +
+		keyHint("?", "help") + sep +
+		keyHint("q", "quit")
+}
+
+// cycle steps through options from current by dir, wrapping at both ends.
+func cycle[T comparable](options []T, current T, dir int) T {
+	for i, opt := range options {
+		if opt == current {
+			return options[((i+dir)%len(options)+len(options))%len(options)]
+		}
+	}
+	return options[0]
+}

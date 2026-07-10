@@ -57,6 +57,7 @@ var modeColors = map[core.Mode]lipgloss.AdaptiveColor{
 // Model is the Bubble Tea model for a Deck Run.
 type Model struct {
 	run           *core.DeckRun
+	showHelp      bool
 	width, height int
 }
 
@@ -72,9 +73,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case tea.KeyMsg:
+		if m.showHelp {
+			switch msg.String() {
+			case "ctrl+c":
+				return m, tea.Quit
+			case "?", "esc", "q", " ", "enter":
+				m.showHelp = false
+			}
+			return m, nil
+		}
 		switch msg.String() {
 		case "q", "esc", "ctrl+c":
 			return m, tea.Quit
+		case "?":
+			m.showHelp = true
 		case " ", "enter":
 			switch {
 			case m.run.Done():
@@ -93,9 +105,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) View() string {
 	var view string
-	if m.run.Done() {
+	switch {
+	case m.showHelp:
+		view = helpView("Deck Run", deckRunBindings)
+	case m.run.Done():
 		view = m.endView()
-	} else {
+	default:
 		view = m.cardView()
 	}
 	if m.width == 0 || m.height == 0 {
@@ -121,9 +136,12 @@ func (m Model) cardView() string {
 	if m.run.Flipped() {
 		hint = keyHint("y", "got it") + faintStyle.Render("   ·   ") +
 			keyHint("n", "missed it") + faintStyle.Render("   ·   ") +
+			keyHint("?", "help") + faintStyle.Render("   ·   ") +
 			keyHint("q", "quit")
 	} else {
-		hint = keyHint("space/enter", "flip") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+		hint = keyHint("space/enter", "flip") + faintStyle.Render("   ·   ") +
+			keyHint("?", "help") + faintStyle.Render("   ·   ") +
+			keyHint("q", "quit")
 	}
 
 	progress := dimStyle.Render("card ") +

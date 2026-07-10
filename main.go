@@ -1,5 +1,6 @@
 // vimcards is a flashcard drill tool for learning Vim & Neovim keys.
-// Running it starts a Deck Run over the user's deck in the TUI.
+// Running it with no flags opens the setup menu, pre-filled from the
+// last-used settings; drill-configuring flags bypass the menu.
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 
 	"github.com/chfourie/vimcards/internal/core"
 	"github.com/chfourie/vimcards/internal/deck"
+	"github.com/chfourie/vimcards/internal/settings"
 	"github.com/chfourie/vimcards/internal/tui"
 )
 
@@ -27,54 +29,94 @@ func (c *categoryFlags) Set(value string) error {
 }
 
 func main() {
-	firstFlag := flag.String("first", "description",
-		"first side to present each card on: description, keys, or random")
+	firstFlag := flag.String("first", "",
+		"first side to present each card on: description, keys, or random (default: last used)")
 	endlessFlag := flag.Bool("endless", false,
 		"run Endless Mode: a random card forever, with repeats, instead of a Deck Run")
 	var catFlags categoryFlags
 	flag.Var(&catFlags, "cat",
-		"restrict the drill to a category; repeatable to union categories (default: whole deck)")
+		"restrict the drill to a category; repeatable to union categories (default: last used)")
 	flag.Parse()
-
-	firstSide, err := core.ParseFirstSide(*firstFlag)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
-		os.Exit(1)
-	}
 
 	configDir, err := deck.ConfigDir()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
-		os.Exit(1)
+		fail(err)
 	}
 
 	d, deckPath, seeded, err := deck.Load(configDir)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
-		os.Exit(1)
+		fail(err)
 	}
 	if seeded {
 		fmt.Printf("vimcards: created your deck at %s\n", deckPath)
 	}
 
-	d, err = core.Scope(d, catFlags)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
-		os.Exit(1)
+	// Pre-fill from the last-used settings, degrading a saved scope that
+	// names categories no longer in the deck back towards the whole deck.
+	lastUsed := settings.Load(configDir)
+	lastUsed.Categories = lastUsed.ScopeWithin(core.Categories(d))
+
+	// Any drill-configuring flag bypasses the menu and takes precedence;
+	// aspects not flagged fall back to the last-used settings.
+	flagged := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { flagged[f.Name] = true })
+
+	chosen := lastUsed
+	if flagged["endless"] {
+		chosen.Style = core.StyleDeckRun
+		if *endlessFlag {
+			chosen.Style = core.StyleEndless
+		}
+	}
+	if flagged["first"] {
+		chosen.FirstSide, err = core.ParseFirstSide(*firstFlag)
+		if err != nil {
+			fail(err)
+		}
+	}
+	if flagged["cat"] {
+		chosen.Categories = catFlags
 	}
 
 	src := rand.NewPCG(rand.Uint64(), rand.Uint64())
 
 	var model tea.Model
-	if *endlessFlag {
-		model = tui.NewEndless(core.NewEndlessRun(d, src, firstSide))
+	if len(flagged) > 0 {
+		scoped, err := core.Scope(d, chosen.Categories)
+		if err != nil {
+			fail(err)
+		}
+		saveLastUsed(configDir, chosen)
+		if chosen.Style == core.StyleEndless {
+			model = tui.NewEndless(core.NewEndlessRun(scoped, src, chosen.FirstSide))
+		} else {
+			model = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide))
+		}
 	} else {
-		model = tui.New(core.NewDeckRun(d, src, firstSide))
+		model = tui.NewSetup(d, src, lastUsed.Style, lastUsed.FirstSide, lastUsed.Categories,
+			func(style core.DrillStyle, first core.FirstSide, scope []string) {
+				saveLastUsed(configDir, settings.Settings{
+					Style: style, FirstSide: first, Categories: scope,
+				})
+			})
 	}
 
 	program := tea.NewProgram(model, tea.WithAltScreen())
 	if _, err := program.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
-		os.Exit(1)
+		fail(err)
 	}
+}
+
+// saveLastUsed persists the settings a drill starts with as the next
+// launch's menu defaults. Settings are a convenience, so failure to save
+// warns rather than blocking the drill.
+func saveLastUsed(configDir string, s settings.Settings) {
+	if err := settings.Save(configDir, s); err != nil {
+		fmt.Fprintf(os.Stderr, "vimcards: could not save settings: %v\n", err)
+	}
+}
+
+func fail(err error) {
+	fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
+	os.Exit(1)
 }

@@ -44,6 +44,8 @@ func main() {
 		"first side to present each card on: description, keys, or random (default: last used)")
 	endlessFlag := flag.Bool("endless", false,
 		"run Endless Mode: a random card forever, with repeats, instead of a Deck Run")
+	referenceFlag := flag.Bool("reference", false,
+		"open the Reference (a read-only cheat sheet of the deck) instead of a drill, bypassing the setup menu; combine with -cat to scope it")
 	var catFlags categoryFlags
 	flag.Var(&catFlags, "cat",
 		"restrict the drill to a category; repeatable to union categories (default: last used)")
@@ -78,7 +80,22 @@ func main() {
 	flagged := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { flagged[f.Name] = true })
 
+	// The Reference is a drill-free activity, so it contradicts the drill-only
+	// flags; a contradictory invocation fails fast rather than silently
+	// ignoring a flag.
+	if flagged["reference"] && *referenceFlag {
+		if flagged["first"] {
+			fail(fmt.Errorf("-reference cannot be combined with -first: -first chooses which side a drill shows and has no effect on the Reference"))
+		}
+		if flagged["endless"] {
+			fail(fmt.Errorf("-reference cannot be combined with -endless: -endless selects a drill, but the Reference is not a drill"))
+		}
+	}
+
 	chosen := lastUsed
+	if flagged["reference"] && *referenceFlag {
+		chosen.Activity = core.ActivityReference
+	}
 	if flagged["endless"] {
 		chosen.Activity = core.ActivityDeckRun
 		if *endlessFlag {
@@ -104,9 +121,18 @@ func main() {
 			fail(err)
 		}
 		saveLastUsed(configDir, chosen)
-		if chosen.Activity == core.ActivityEndless {
+		switch chosen.Activity {
+		case core.ActivityReference:
+			// Persist the layout whenever it is toggled inside the Reference,
+			// so it reopens the way it was left.
+			onLayout := func(layout core.Layout) {
+				chosen.Layout = layout
+				saveLastUsed(configDir, chosen)
+			}
+			model = tui.NewReference(core.Reference(d, chosen.Categories), chosen.Layout, onLayout)
+		case core.ActivityEndless:
 			model = tui.NewEndless(core.NewEndlessRun(scoped, src, chosen.FirstSide))
-		} else {
+		default:
 			model = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide))
 		}
 	} else {

@@ -7,6 +7,9 @@ A memory/flashcard tool for learning Vim & Neovim keys, with a terminal TUI and 
 - **Card** — a single learnable fact with two sides: one side carries the Vim *mode* and a *description* of an action/motion; the other side carries the *key combination*. A card may belong to more than one category.
 - **Deck** — the full collection of cards available to the user. Seeded from the starter deck; owned and editable by the user thereafter.
 - **Starter Deck** — the curated, comprehensive set of core Vim cards (plus Neovim-specific defaults) shipped with the tool, used to seed the user's deck on first run.
+- **Activity** — what a session does, chosen in setup: one of the drills (Deck Run, Endless Mode) or the Reference. The umbrella term formerly called "drill style"; First side applies only to the drills.
+- **Reference** — a read-only, browsable view of the deck for learning by lookup rather than recall: cards grouped by category, each shown with description and canonical combination side by side (plus alternates, and the Vim mode when it is informative). Respects Scope like a drill; no flipping, grading, or shuffling. A card carrying several categories appears under each of them.
+- **Layout** — the Reference's presentation, toggleable in place: *flat* (one scrolling column with category headers) or *two-pane* (a category sidebar beside that category's cards). The last-used layout becomes the next session's default.
 - **Category** — a named grouping of cards by topic (e.g. "visual mode", "windows/panes", "Neovim defaults"). Cards may carry multiple categories. The user can restrict a drill to one category.
 - **Canonical combination** — the single key combination a card teaches as *the* answer; the idiomatic/fastest form when synonyms exist.
 - **Alternate** — an equivalent key combination shown alongside the canonical one as supporting information, never as the primary answer.

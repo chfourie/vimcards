@@ -8,48 +8,74 @@ type binding struct {
 	keys, action string
 }
 
+// The drill/Reference binding sets omit the final "leave" row: it is appended
+// per-model by leaveBindings, since backing out returns to the menu when the
+// view was opened from it and quits when it was launched directly by a flag.
+
 var deckRunBindings = []binding{
 	{"space / enter", "flip the card"},
 	{"y", "got it"},
 	{"n", "missed it"},
 	{"?", "toggle this help"},
-	{"q / esc", "quit the run"},
 }
 
 var endlessBindings = []binding{
 	{"space / enter", "flip, then next card"},
 	{"?", "toggle this help"},
-	{"q / esc", "quit"},
 }
 
 var referenceFlatBindings = []binding{
 	{"j / k", "scroll down / up a line"},
 	{"ctrl+d / ctrl+u", "scroll half a page"},
 	{"} / {", "next / previous category"},
-	{"g / G", "jump to top / bottom"},
+	{"gg / G", "jump to top / bottom"},
+	{"/", "search; n / N for next / previous match"},
 	{"tab", "switch to two-pane layout"},
 	{"?", "toggle this help"},
-	{"q / esc", "leave the Reference"},
 }
 
 var referenceTwoPaneBindings = []binding{
 	{"j / k", "select next / previous category"},
 	{"ctrl+d / ctrl+u", "scroll cards half a page"},
-	{"g / G", "select first / last category"},
+	{"gg / G", "select first / last category"},
 	{"tab", "switch to flat layout"},
 	{"?", "toggle this help"},
-	{"q / esc", "leave the Reference"},
 }
 
 var setupBindings = []binding{
 	{"j / k", "move up and down"},
 	{"h / l", "choose an option, switch column"},
-	{"g / G", "jump to top / bottom"},
+	{"gg / G", "jump to top / bottom"},
 	{"space", "select / toggle"},
 	{"a", "all categories on or off"},
 	{"enter", "start the drill"},
 	{"?", "toggle this help"},
 	{"q / esc", "quit"},
+}
+
+// leaveBindings is the "how to back out" help row(s): esc returns to the menu
+// and q quits outright when there is a menu to return to; otherwise the view
+// was launched directly and both keys simply quit.
+func leaveBindings(hasParent bool) []binding {
+	if hasParent {
+		return []binding{{"esc", "back to the menu"}, {"q", "quit"}}
+	}
+	return []binding{{"q / esc", "quit"}}
+}
+
+// withLeave returns base with the appropriate leave row(s) appended, without
+// mutating base (which is a shared package-level slice).
+func withLeave(base []binding, hasParent bool) []binding {
+	out := append([]binding{}, base...)
+	return append(out, leaveBindings(hasParent)...)
+}
+
+// leaveHint is the footer counterpart of leaveBindings.
+func leaveHint(hasParent bool) string {
+	if hasParent {
+		return keyHint("esc", "menu") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+	}
+	return keyHint("q/esc", "quit")
 }
 
 var helpBoxStyle = lipgloss.NewStyle().

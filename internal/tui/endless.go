@@ -13,6 +13,7 @@ import (
 // ADR-0001).
 type EndlessModel struct {
 	run           *core.EndlessRun
+	parent        tea.Model // the menu to return to on esc; nil when launched directly
 	showHelp      bool
 	width, height int
 }
@@ -39,7 +40,12 @@ func (m EndlessModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		switch msg.String() {
-		case "q", "esc", "ctrl+c":
+		case "q", "ctrl+c":
+			return m, tea.Quit
+		case "esc":
+			if m.parent != nil {
+				return m.parent, nil
+			}
 			return m, tea.Quit
 		case "?":
 			m.showHelp = true
@@ -57,7 +63,7 @@ func (m EndlessModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m EndlessModel) View() string {
 	var view string
 	if m.showHelp {
-		view = helpView("Endless Mode", endlessBindings)
+		view = helpView("Endless Mode", withLeave(endlessBindings, m.parent != nil))
 	} else {
 		view = m.cardView()
 	}
@@ -80,10 +86,10 @@ func (m EndlessModel) cardView() string {
 	}
 	if m.run.Flipped() {
 		hint = keyHint("space/enter", "next card") + faintStyle.Render("   ·   ") +
-			keyHint("?", "help") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+			keyHint("?", "help") + faintStyle.Render("   ·   ") + leaveHint(m.parent != nil)
 	} else {
 		hint = keyHint("space/enter", "flip") + faintStyle.Render("   ·   ") +
-			keyHint("?", "help") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+			keyHint("?", "help") + faintStyle.Render("   ·   ") + leaveHint(m.parent != nil)
 	}
 
 	return lipgloss.JoinVertical(lipgloss.Center,

@@ -57,6 +57,7 @@ var modeColors = map[core.Mode]lipgloss.AdaptiveColor{
 // Model is the Bubble Tea model for a Deck Run.
 type Model struct {
 	run           *core.DeckRun
+	parent        tea.Model // the menu to return to on esc; nil when launched directly
 	showHelp      bool
 	width, height int
 }
@@ -83,14 +84,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		switch msg.String() {
-		case "q", "esc", "ctrl+c":
+		case "q", "ctrl+c":
 			return m, tea.Quit
+		case "esc":
+			return m.leave()
 		case "?":
 			m.showHelp = true
 		case " ", "enter":
 			switch {
 			case m.run.Done():
-				return m, tea.Quit
+				return m.leave()
 			case !m.run.Flipped():
 				m.run.Flip()
 			}
@@ -103,11 +106,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// leave backs out of the run: to the menu when the run was started from it,
+// otherwise quitting the program.
+func (m Model) leave() (tea.Model, tea.Cmd) {
+	if m.parent != nil {
+		return m.parent, nil
+	}
+	return m, tea.Quit
+}
+
 func (m Model) View() string {
 	var view string
 	switch {
 	case m.showHelp:
-		view = helpView("Deck Run", deckRunBindings)
+		view = helpView("Deck Run", withLeave(deckRunBindings, m.parent != nil))
 	case m.run.Done():
 		view = m.endView()
 	default:
@@ -137,11 +149,11 @@ func (m Model) cardView() string {
 		hint = keyHint("y", "got it") + faintStyle.Render("   ·   ") +
 			keyHint("n", "missed it") + faintStyle.Render("   ·   ") +
 			keyHint("?", "help") + faintStyle.Render("   ·   ") +
-			keyHint("q", "quit")
+			leaveHint(m.parent != nil)
 	} else {
 		hint = keyHint("space/enter", "flip") + faintStyle.Render("   ·   ") +
 			keyHint("?", "help") + faintStyle.Render("   ·   ") +
-			keyHint("q", "quit")
+			leaveHint(m.parent != nil)
 	}
 
 	progress := dimStyle.Render("card ") +
@@ -220,8 +232,17 @@ func (m Model) endView() string {
 		"",
 		box,
 		"",
-		keyHint("q/esc/enter", "exit"),
+		m.endHint(),
 	)
+}
+
+// endHint is the completed-run footer: enter or esc return to the menu (q
+// quits) when the run came from it, otherwise any of them simply exits.
+func (m Model) endHint() string {
+	if m.parent != nil {
+		return keyHint("enter/esc", "menu") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+	}
+	return keyHint("q/esc/enter", "exit")
 }
 
 // requeuedBadge renders the running re-queue count, dimmed to grey at zero

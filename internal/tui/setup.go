@@ -60,6 +60,7 @@ type SetupModel struct {
 	// 2..2+len(cats) = the category grid in column-major order.
 	cursor        int
 	notice        string
+	pendingG      bool // a leading g is armed, waiting for the second g of gg
 	showHelp      bool
 	width, height int
 }
@@ -119,6 +120,9 @@ func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.notice = ""
+		// A leading g arms gg (jump to top); every other key disarms it.
+		wasPendingG := m.pendingG
+		m.pendingG = false
 		switch msg.String() {
 		case "q", "esc", "ctrl+c":
 			return m, tea.Quit
@@ -133,7 +137,11 @@ func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cursor--
 			}
 		case "g":
-			m.cursor = 0
+			if wasPendingG {
+				m.cursor = 0
+			} else {
+				m.pendingG = true
+			}
 		case "G":
 			m.cursor = m.lastItem()
 		case "h", "left":
@@ -234,16 +242,19 @@ func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
 		}
 		ref := NewReference(core.Reference(m.deck, scope), m.layout, onLayout)
 		ref.width, ref.height = m.width, m.height
+		ref.parent = m
 		return ref, nil
 	}
 
 	if m.activity == core.ActivityEndless {
 		drill := NewEndless(core.NewEndlessRun(scoped, m.src, m.first))
 		drill.width, drill.height = m.width, m.height
+		drill.parent = m
 		return drill, nil
 	}
 	drill := New(core.NewDeckRun(scoped, m.src, m.first))
 	drill.width, drill.height = m.width, m.height
+	drill.parent = m
 	return drill, nil
 }
 

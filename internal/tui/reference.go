@@ -19,6 +19,11 @@ var (
 	sidebarSel   = lipgloss.NewStyle().Bold(true).Foreground(text)
 	sidebarOff   = lipgloss.NewStyle().Foreground(subtle)
 	sepStyle     = lipgloss.NewStyle().Foreground(faint)
+
+	// matchStyle picks a search hit out of the surrounding line: dark text on
+	// the amber used elsewhere for attention.
+	matchStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#11111B")).Background(warnCol)
+	promptStyle = lipgloss.NewStyle().Foreground(text)
 )
 
 // ReferenceModel is the Bubble Tea model for the Reference. It holds the
@@ -39,6 +44,17 @@ type ReferenceModel struct {
 
 	selCat     int // two-pane: selected sidebar category
 	paneOffset int // two-pane: right-pane scroll, independent of selection
+
+	pendingG bool      // a leading g is armed, waiting for the second g of gg
+	parent   tea.Model // the menu to return to on esc; nil when launched directly
+
+	// Flat-layout incremental search (vim-style /): while searching the query
+	// is being typed and the view jumps to matches as it grows; once accepted
+	// with enter the query and its highlight persist and n/N walk the matches.
+	searching       bool
+	query           string
+	matchIdx        int // index into the current match list, for n/N
+	preSearchOffset int // offset to restore if the search is cancelled
 
 	showHelp      bool
 	width, height int
@@ -71,8 +87,26 @@ func (m ReferenceModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
-		switch msg.String() {
-		case "q", "esc", "ctrl+c":
+		key := msg.String()
+		// While typing a search query, keys feed the query rather than the
+		// navigation bindings.
+		if m.searching {
+			if key == "ctrl+c" {
+				return m, tea.Quit
+			}
+			m.updateSearch(key)
+			return m, nil
+		}
+		// A leading g arms gg (jump to top); every other key disarms it.
+		wasPendingG := m.pendingG
+		m.pendingG = false
+		switch key {
+		case "q", "ctrl+c":
+			return m, tea.Quit
+		case "esc":
+			if m.parent != nil {
+				return m.parent, nil
+			}
 			return m, tea.Quit
 		case "?":
 			m.showHelp = true
@@ -83,11 +117,32 @@ func (m ReferenceModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.onLayout(m.layout)
 			}
 			return m, nil
+		case "g":
+			if wasPendingG {
+				m.jumpTop()
+			} else {
+				m.pendingG = true
+			}
+			return m, nil
+		case "/":
+			// Search is a flat-layout affordance only.
+			if m.layout != core.LayoutTwoPane {
+				m.searching = true
+				m.query = ""
+				m.preSearchOffset = m.offset
+			}
+			return m, nil
+		case "n":
+			m.nextMatch(+1)
+			return m, nil
+		case "N":
+			m.nextMatch(-1)
+			return m, nil
 		}
 		if m.layout == core.LayoutTwoPane {
-			m.updateTwoPane(msg.String())
+			m.updateTwoPane(key)
 		} else {
-			m.updateFlat(msg.String())
+			m.updateFlat(key)
 		}
 	}
 	return m, nil
@@ -106,8 +161,6 @@ func (m *ReferenceModel) updateFlat(key string) {
 		m.offset += page
 	case "ctrl+u":
 		m.offset -= page
-	case "g":
-		m.offset = 0
 	case "G":
 		m.offset = len(lines)
 	case "}":
@@ -133,8 +186,6 @@ func (m *ReferenceModel) updateTwoPane(key string) {
 			m.selCat--
 			m.paneOffset = 0
 		}
-	case "g":
-		m.selCat, m.paneOffset = 0, 0
 	case "G":
 		if n := len(m.sections); n > 0 {
 			m.selCat = n - 1
@@ -146,6 +197,128 @@ func (m *ReferenceModel) updateTwoPane(key string) {
 		m.paneOffset -= m.halfPage()
 	}
 	m.paneOffset = clampOffset(m.paneOffset, len(m.paneLines(m.paneWidth())), m.viewportHeight())
+}
+
+// jumpTop is the gg action: scroll the flat column to the first line, or in
+// two-pane select the first category and reset its pane to the top.
+func (m *ReferenceModel) jumpTop() {
+	if m.layout == core.LayoutTwoPane {
+		m.selCat, m.paneOffset = 0, 0
+		return
+	}
+	m.offset = 0
+}
+
+// updateSearch handles a keypress while the search prompt is open: esc cancels
+// (restoring the pre-search scroll), enter accepts (keeping the query and its
+// highlight), backspace edits, and any single printable rune extends the query
+// — each edit re-runs the incremental search.
+func (m *ReferenceModel) updateSearch(key string) {
+	switch key {
+	case "esc":
+		m.cancelSearch()
+	case "enter":
+		m.searching = false
+	case "backspace":
+		if m.query != "" {
+			m.query = m.query[:len(m.query)-1]
+			m.refreshSearch()
+		}
+	default:
+		if r := []rune(key); len(r) == 1 {
+			m.query += key
+			m.refreshSearch()
+		}
+	}
+}
+
+func (m *ReferenceModel) cancelSearch() {
+	m.searching = false
+	m.query = ""
+	m.offset = clampOffset(m.preSearchOffset, len(m.allFlatLines()), m.viewportHeight())
+}
+
+// refreshSearch re-runs the search after the query changes: it jumps to the
+// first match at or after the current scroll position (wrapping to the first
+// match overall), so typing walks the reader forward through the deck.
+func (m *ReferenceModel) refreshSearch() {
+	lines := m.searchMatchLines()
+	if len(lines) == 0 {
+		return
+	}
+	idx := 0
+	for i, ln := range lines {
+		if ln >= m.offset {
+			idx = i
+			break
+		}
+	}
+	m.matchIdx = idx
+	m.scrollToMatch(lines[idx])
+}
+
+// nextMatch moves to the next (dir +1) or previous (dir -1) match, wrapping at
+// both ends. It is a no-op when there is no active query or no matches.
+func (m *ReferenceModel) nextMatch(dir int) {
+	lines := m.searchMatchLines()
+	if len(lines) == 0 {
+		return
+	}
+	m.matchIdx = (m.matchIdx + dir + len(lines)) % len(lines)
+	m.scrollToMatch(lines[m.matchIdx])
+}
+
+// scrollToMatch scrolls the flat column so the given line sits at the top of
+// the viewport (clamped so the final page stays full).
+func (m *ReferenceModel) scrollToMatch(line int) {
+	m.offset = clampOffset(line, len(m.allFlatLines()), m.viewportHeight())
+}
+
+// searchMatchLines returns, in order, the flat line index of every card whose
+// keys, description, or alternates contain the query (case-insensitive); nil
+// when the query is empty. The line accounting mirrors flatLines exactly: two
+// lines per category header (title + blank), one per card, then a trailing
+// blank.
+func (m ReferenceModel) searchMatchLines() []int {
+	if m.query == "" {
+		return nil
+	}
+	q := strings.ToLower(m.query)
+	var out []int
+	line := 0
+	for _, sec := range m.sections {
+		line += 2
+		for _, card := range sec.Cards {
+			if cardMatches(card, q) {
+				out = append(out, line)
+			}
+			line++
+		}
+		line++
+	}
+	return out
+}
+
+// allFlatLines is flatLines' line slice alone, for the several callers that
+// only need the total line count for clamping.
+func (m ReferenceModel) allFlatLines() []string {
+	lines, _ := m.flatLines(m.width)
+	return lines
+}
+
+// cardMatches reports whether the card's visible text contains the
+// already-lowercased query.
+func cardMatches(card core.Card, lowerQuery string) bool {
+	if strings.Contains(strings.ToLower(card.Keys), lowerQuery) ||
+		strings.Contains(strings.ToLower(card.Description), lowerQuery) {
+		return true
+	}
+	for _, alt := range card.Alternates {
+		if strings.Contains(strings.ToLower(alt), lowerQuery) {
+			return true
+		}
+	}
+	return false
 }
 
 // viewportHeight is the number of card lines visible at once, leaving room for
@@ -194,7 +367,7 @@ func (m ReferenceModel) flatLines(width int) (lines []string, starts []int) {
 			catHeadStyle.Render(sec.Category)+dimStyle.Render("  ·  "+itoa(len(sec.Cards))+" cards"),
 			"")
 		for _, card := range sec.Cards {
-			lines = append(lines, "  "+referenceCardLine(card, keysW, width-2))
+			lines = append(lines, "  "+referenceCardLine(card, keysW, width-2, m.query))
 		}
 		lines = append(lines, "")
 	}
@@ -204,18 +377,41 @@ func (m ReferenceModel) flatLines(width int) (lines []string, starts []int) {
 // referenceCardLine renders one card line per the validated rule: canonical
 // keys, then description; a mode badge only when the mode is not normal/any;
 // alternates always appended as secondary "(also …)" text.
-func referenceCardLine(card core.Card, keysW, width int) string {
-	line := keysStyle.Render(padRight(card.Keys, keysW+2)) + descStyle.Render(card.Description)
+// query, when non-empty, highlights its matches within the keys, description,
+// and alternates (case-insensitive).
+func referenceCardLine(card core.Card, keysW, width int, query string) string {
+	line := padRight(highlight(card.Keys, query, keysStyle), keysW+2) +
+		highlight(card.Description, query, descStyle)
 	if card.Mode != core.ModeNormal && card.Mode != core.ModeAny {
 		line += refModeStyle.Render("  [" + string(card.Mode) + "]")
 	}
 	if len(card.Alternates) > 0 {
-		line += altStyle.Render("  (also " + strings.Join(card.Alternates, ", ") + ")")
+		line += highlight("  (also "+strings.Join(card.Alternates, ", ")+")", query, altStyle)
 	}
 	if width > 0 && lipgloss.Width(line) > width {
 		return lipgloss.NewStyle().MaxWidth(width).Render(line)
 	}
 	return line
+}
+
+// highlight renders text in base, with each case-insensitive occurrence of
+// query picked out in matchStyle. With an empty query it is just base.Render.
+func highlight(text, query string, base lipgloss.Style) string {
+	if query == "" {
+		return base.Render(text)
+	}
+	lower, q := strings.ToLower(text), strings.ToLower(query)
+	var b strings.Builder
+	for {
+		i := strings.Index(lower, q)
+		if i < 0 {
+			b.WriteString(base.Render(text))
+			return b.String()
+		}
+		b.WriteString(base.Render(text[:i]))
+		b.WriteString(matchStyle.Render(text[i : i+len(q)]))
+		text, lower = text[i+len(q):], lower[i+len(q):]
+	}
 }
 
 // sidebarWidth is the width of the two-pane category sidebar: the widest
@@ -253,7 +449,7 @@ func (m ReferenceModel) paneLines(width int) []string {
 		"",
 	}
 	for _, card := range sec.Cards {
-		lines = append(lines, referenceCardLine(card, keysW, width))
+		lines = append(lines, referenceCardLine(card, keysW, width, ""))
 	}
 	return lines
 }
@@ -277,27 +473,64 @@ func (m ReferenceModel) View() string {
 
 func (m ReferenceModel) flatView() string {
 	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  Reference")
-	hint := keyHint("j/k", "scroll") + faintStyle.Render("   ·   ") +
-		keyHint("ctrl+d/u", "page") + faintStyle.Render("   ·   ") +
-		keyHint("{/}", "category") + faintStyle.Render("   ·   ") +
-		keyHint("g/G", "top/bottom") + faintStyle.Render("   ·   ") +
-		keyHint("tab", "two-pane") + faintStyle.Render("   ·   ") +
-		keyHint("?", "help") + faintStyle.Render("   ·   ") +
-		keyHint("q", "quit")
+
+	var hint string
+	switch {
+	case m.searching || m.query != "":
+		hint = m.searchHint()
+	default:
+		hint = keyHint("j/k", "scroll") + faintStyle.Render("   ·   ") +
+			keyHint("ctrl+d/u", "page") + faintStyle.Render("   ·   ") +
+			keyHint("{/}", "category") + faintStyle.Render("   ·   ") +
+			keyHint("gg/G", "top/bottom") + faintStyle.Render("   ·   ") +
+			keyHint("/", "search") + faintStyle.Render("   ·   ") +
+			keyHint("tab", "two-pane") + faintStyle.Render("   ·   ") +
+			keyHint("?", "help") + faintStyle.Render("   ·   ") +
+			leaveHint(m.parent != nil)
+	}
 
 	lines, _ := m.flatLines(m.width)
 	body := window(lines, m.offset, m.viewportHeight())
 	return header + "\n\n" + body + "\n" + hint
 }
 
+// searchHint is the footer while a search is open or accepted: the typed query
+// with a live match count, then the relevant keys. A caret marks the prompt
+// while still typing; once accepted, n/N walk the matches.
+func (m ReferenceModel) searchHint() string {
+	n := len(m.searchMatchLines())
+	var count string
+	switch {
+	case m.query == "":
+		count = ""
+	case n == 0:
+		count = faintStyle.Render("  no matches")
+	default:
+		of := "matches"
+		if n == 1 {
+			of = "match"
+		}
+		count = faintStyle.Render("  " + itoa(m.matchIdx+1) + "/" + itoa(n) + " " + of)
+	}
+	if m.searching {
+		return promptStyle.Render("/"+m.query) + cursorStyle.Render("▏") + count +
+			faintStyle.Render("   ·   ") + keyHint("enter", "accept") +
+			faintStyle.Render("   ·   ") + keyHint("esc", "cancel")
+	}
+	return promptStyle.Render("/"+m.query) + count +
+		faintStyle.Render("   ·   ") + keyHint("n/N", "next/prev") +
+		faintStyle.Render("   ·   ") + keyHint("/", "search") +
+		faintStyle.Render("   ·   ") + leaveHint(m.parent != nil)
+}
+
 func (m ReferenceModel) twoPaneView() string {
 	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  Reference")
 	hint := keyHint("j/k", "category") + faintStyle.Render("   ·   ") +
 		keyHint("ctrl+d/u", "scroll cards") + faintStyle.Render("   ·   ") +
-		keyHint("g/G", "first/last") + faintStyle.Render("   ·   ") +
+		keyHint("gg/G", "first/last") + faintStyle.Render("   ·   ") +
 		keyHint("tab", "flat") + faintStyle.Render("   ·   ") +
 		keyHint("?", "help") + faintStyle.Render("   ·   ") +
-		keyHint("q", "quit")
+		leaveHint(m.parent != nil)
 
 	sideW := m.sidebarWidth()
 	side := make([]string, 0, len(m.sections))
@@ -325,10 +558,11 @@ func (m ReferenceModel) twoPaneView() string {
 // most keys but j/k differ (line scroll vs category selection), and the toggle
 // names where it will switch to.
 func (m ReferenceModel) bindings() []binding {
+	base := referenceFlatBindings
 	if m.layout == core.LayoutTwoPane {
-		return referenceTwoPaneBindings
+		base = referenceTwoPaneBindings
 	}
-	return referenceFlatBindings
+	return withLeave(base, m.parent != nil)
 }
 
 // window returns the slice of lines visible at offset for a viewport of the

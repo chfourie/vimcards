@@ -23,17 +23,24 @@ import (
 const FileName = "settings.yaml"
 
 // Settings are the drill settings persisted between launches. An empty
-// Categories list means the whole deck (the default scope).
+// Categories list means the whole deck (the default scope). Layout is the
+// Reference's last-used presentation, restored so it opens the way it was
+// left.
 type Settings struct {
 	Activity   core.Activity  `yaml:"activity"`
 	FirstSide  core.FirstSide `yaml:"first-side"`
+	Layout     core.Layout    `yaml:"layout"`
 	Categories []string       `yaml:"categories,omitempty"`
 }
 
 // Default is the out-of-the-box drill: a Deck Run, description side first,
-// over the whole deck.
+// over the whole deck, with the Reference's flat layout.
 func Default() Settings {
-	return Settings{Activity: core.ActivityDeckRun, FirstSide: core.FirstSideDescription}
+	return Settings{
+		Activity:  core.ActivityDeckRun,
+		FirstSide: core.FirstSideDescription,
+		Layout:    core.LayoutFlat,
+	}
 }
 
 // Load reads the last-used settings from configDir/settings.yaml. It never
@@ -52,6 +59,7 @@ func Load(configDir string) Settings {
 		Activity   string   `yaml:"activity"`
 		Style      string   `yaml:"style"` // pre-rename key, read for backward compatibility
 		FirstSide  string   `yaml:"first-side"`
+		Layout     string   `yaml:"layout"`
 		Categories []string `yaml:"categories"`
 	}
 	if err := yaml.Unmarshal(data, &raw); err != nil {
@@ -69,6 +77,9 @@ func Load(configDir string) Settings {
 	}
 	if first, err := core.ParseFirstSide(raw.FirstSide); err == nil {
 		s.FirstSide = first
+	}
+	if layout, err := core.ParseLayout(raw.Layout); err == nil {
+		s.Layout = layout
 	}
 	s.Categories = raw.Categories
 	return s

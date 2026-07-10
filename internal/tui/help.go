@@ -22,11 +22,21 @@ var endlessBindings = []binding{
 	{"q / esc", "quit"},
 }
 
-var referenceBindings = []binding{
+var referenceFlatBindings = []binding{
 	{"j / k", "scroll down / up a line"},
 	{"ctrl+d / ctrl+u", "scroll half a page"},
 	{"} / {", "next / previous category"},
 	{"g / G", "jump to top / bottom"},
+	{"tab", "switch to two-pane layout"},
+	{"?", "toggle this help"},
+	{"q / esc", "leave the Reference"},
+}
+
+var referenceTwoPaneBindings = []binding{
+	{"j / k", "select next / previous category"},
+	{"ctrl+d / ctrl+u", "scroll cards half a page"},
+	{"g / G", "select first / last category"},
+	{"tab", "switch to flat layout"},
 	{"?", "toggle this help"},
 	{"q / esc", "leave the Reference"},
 }

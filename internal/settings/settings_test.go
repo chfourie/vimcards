@@ -25,6 +25,9 @@ func TestDefaultIsDeckRunDescriptionWholeDeck(t *testing.T) {
 	if d.FirstSide != core.FirstSideDescription {
 		t.Errorf("default first side = %q, want %q", d.FirstSide, core.FirstSideDescription)
 	}
+	if d.Layout != core.LayoutFlat {
+		t.Errorf("default layout = %q, want %q", d.Layout, core.LayoutFlat)
+	}
 	if len(d.Categories) != 0 {
 		t.Errorf("default scope = %v, want empty (whole deck)", d.Categories)
 	}
@@ -35,6 +38,7 @@ func TestSaveThenLoadRoundTripsLastUsedSettings(t *testing.T) {
 	saved := Settings{
 		Activity:   core.ActivityEndless,
 		FirstSide:  core.FirstSideRandom,
+		Layout:     core.LayoutFlat,
 		Categories: []string{"visual mode", "windows/panes"},
 	}
 	if err := Save(dir, saved); err != nil {
@@ -50,6 +54,7 @@ func TestSaveThenLoadRoundTripsReferenceActivity(t *testing.T) {
 	saved := Settings{
 		Activity:   core.ActivityReference,
 		FirstSide:  core.FirstSideDescription,
+		Layout:     core.LayoutTwoPane,
 		Categories: []string{"motions"},
 	}
 	if err := Save(dir, saved); err != nil {
@@ -57,6 +62,34 @@ func TestSaveThenLoadRoundTripsReferenceActivity(t *testing.T) {
 	}
 	if got := Load(dir); !reflect.DeepEqual(got, saved) {
 		t.Errorf("Load after Save = %+v, want %+v", got, saved)
+	}
+}
+
+func TestSaveThenLoadRoundTripsReferenceLayout(t *testing.T) {
+	dir := t.TempDir()
+	for _, layout := range []core.Layout{core.LayoutFlat, core.LayoutTwoPane} {
+		saved := Settings{
+			Activity:  core.ActivityReference,
+			FirstSide: core.FirstSideDescription,
+			Layout:    layout,
+		}
+		if err := Save(dir, saved); err != nil {
+			t.Fatalf("Save returned error: %v", err)
+		}
+		if got := Load(dir); got.Layout != layout {
+			t.Errorf("Load after Save layout = %q, want %q", got.Layout, layout)
+		}
+	}
+}
+
+func TestLoadDegradesInvalidLayoutToFlat(t *testing.T) {
+	dir := t.TempDir()
+	src := "activity: reference\nlayout: cheat-sheet\n"
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if s := Load(dir); s.Layout != core.LayoutFlat {
+		t.Errorf("invalid layout should degrade to flat, got %q", s.Layout)
 	}
 }
 

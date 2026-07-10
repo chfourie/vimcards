@@ -16,24 +16,43 @@ const referenceKeysMax = 24
 var (
 	catHeadStyle = lipgloss.NewStyle().Bold(true).Foreground(text).Underline(true)
 	refModeStyle = lipgloss.NewStyle().Foreground(faint)
+	sidebarSel   = lipgloss.NewStyle().Bold(true).Foreground(text)
+	sidebarOff   = lipgloss.NewStyle().Foreground(subtle)
+	sepStyle     = lipgloss.NewStyle().Foreground(faint)
 )
 
-// ReferenceModel is the Bubble Tea model for the Reference's flat layout: one
-// scrolling column of category sections over the scoped, category-grouped
-// cards built by core. Like the drill models it is a thin, strictly read-only
-// view (per ADR-0001) — no flipping, grading, or shuffling — holding only the
-// scroll offset.
+// ReferenceModel is the Bubble Tea model for the Reference. It holds the
+// scoped, category-grouped cards built by core and renders them in one of two
+// Layouts, toggled in place with tab: flat (one scrolling column of category
+// sections) or two-pane (a category sidebar beside the selected category's
+// cards). Like the drill models it is a thin, strictly read-only view (per
+// ADR-0001) — no flipping, grading, or shuffling — holding only view state
+// (scroll offset, sidebar selection, and the pane's own scroll). Toggling the
+// layout is reported through onLayout so the choice is persisted as the
+// next session's default.
 type ReferenceModel struct {
-	sections      []core.ReferenceCategory
-	offset        int
+	sections []core.ReferenceCategory
+	layout   core.Layout
+	onLayout func(core.Layout)
+
+	offset int // flat-layout scroll offset
+
+	selCat     int // two-pane: selected sidebar category
+	paneOffset int // two-pane: right-pane scroll, independent of selection
+
 	showHelp      bool
 	width, height int
 }
 
-// NewReference returns the flat-layout Reference view over the given
-// category-grouped sections (as built by core.Reference).
-func NewReference(sections []core.ReferenceCategory) ReferenceModel {
-	return ReferenceModel{sections: sections}
+// NewReference returns the Reference view over the given category-grouped
+// sections (as built by core.Reference), opened in the given layout. onLayout,
+// when non-nil, is called with the new layout each time the user toggles, so
+// the last-used layout can be persisted; it may be nil (e.g. in tests).
+func NewReference(sections []core.ReferenceCategory, layout core.Layout, onLayout func(core.Layout)) ReferenceModel {
+	if layout == "" {
+		layout = core.LayoutFlat
+	}
+	return ReferenceModel{sections: sections, layout: layout, onLayout: onLayout}
 }
 
 func (m ReferenceModel) Init() tea.Cmd { return nil }
@@ -52,33 +71,81 @@ func (m ReferenceModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
-		lines, starts := m.flatLines(m.width)
-		page := m.halfPage()
 		switch msg.String() {
 		case "q", "esc", "ctrl+c":
 			return m, tea.Quit
 		case "?":
 			m.showHelp = true
-		case "j", "down":
-			m.offset++
-		case "k", "up":
-			m.offset--
-		case "ctrl+d":
-			m.offset += page
-		case "ctrl+u":
-			m.offset -= page
-		case "g":
-			m.offset = 0
-		case "G":
-			m.offset = len(lines)
-		case "}":
-			m.offset = nextCategory(starts, m.offset)
-		case "{":
-			m.offset = prevCategory(starts, m.offset)
+			return m, nil
+		case "tab":
+			m.layout = m.layout.Toggle()
+			if m.onLayout != nil {
+				m.onLayout(m.layout)
+			}
+			return m, nil
 		}
-		m.offset = clampOffset(m.offset, len(lines), m.viewportHeight())
+		if m.layout == core.LayoutTwoPane {
+			m.updateTwoPane(msg.String())
+		} else {
+			m.updateFlat(msg.String())
+		}
 	}
 	return m, nil
+}
+
+// updateFlat handles scrolling and category jumps for the flat layout.
+func (m *ReferenceModel) updateFlat(key string) {
+	lines, starts := m.flatLines(m.width)
+	page := m.halfPage()
+	switch key {
+	case "j", "down":
+		m.offset++
+	case "k", "up":
+		m.offset--
+	case "ctrl+d":
+		m.offset += page
+	case "ctrl+u":
+		m.offset -= page
+	case "g":
+		m.offset = 0
+	case "G":
+		m.offset = len(lines)
+	case "}":
+		m.offset = nextCategory(starts, m.offset)
+	case "{":
+		m.offset = prevCategory(starts, m.offset)
+	}
+	m.offset = clampOffset(m.offset, len(lines), m.viewportHeight())
+}
+
+// updateTwoPane moves the sidebar selection (j/k, g/G) and scrolls the card
+// pane (ctrl+d/u) independently; changing the selection resets the pane to
+// its top so a new category is read from the start.
+func (m *ReferenceModel) updateTwoPane(key string) {
+	switch key {
+	case "j", "down":
+		if m.selCat < len(m.sections)-1 {
+			m.selCat++
+			m.paneOffset = 0
+		}
+	case "k", "up":
+		if m.selCat > 0 {
+			m.selCat--
+			m.paneOffset = 0
+		}
+	case "g":
+		m.selCat, m.paneOffset = 0, 0
+	case "G":
+		if n := len(m.sections); n > 0 {
+			m.selCat = n - 1
+		}
+		m.paneOffset = 0
+	case "ctrl+d":
+		m.paneOffset += m.halfPage()
+	case "ctrl+u":
+		m.paneOffset -= m.halfPage()
+	}
+	m.paneOffset = clampOffset(m.paneOffset, len(m.paneLines(m.paneWidth())), m.viewportHeight())
 }
 
 // viewportHeight is the number of card lines visible at once, leaving room for
@@ -98,10 +165,10 @@ func (m ReferenceModel) halfPage() int {
 	return 1
 }
 
-// flatLines renders the whole Reference as one column of styled lines and
-// records the line index at which each category section starts (for the {/}
-// category jumps).
-func (m ReferenceModel) flatLines(width int) (lines []string, starts []int) {
+// keysWidth is the shared keys-column width: the widest keys string across all
+// in-scope cards, capped so one long combination doesn't shove every
+// description off to the right.
+func (m ReferenceModel) keysWidth() int {
 	keysW := 0
 	for _, sec := range m.sections {
 		for _, card := range sec.Cards {
@@ -113,14 +180,21 @@ func (m ReferenceModel) flatLines(width int) (lines []string, starts []int) {
 	if keysW > referenceKeysMax {
 		keysW = referenceKeysMax
 	}
+	return keysW
+}
 
+// flatLines renders the whole Reference as one column of styled lines and
+// records the line index at which each category section starts (for the {/}
+// category jumps).
+func (m ReferenceModel) flatLines(width int) (lines []string, starts []int) {
+	keysW := m.keysWidth()
 	for _, sec := range m.sections {
 		starts = append(starts, len(lines))
 		lines = append(lines,
 			catHeadStyle.Render(sec.Category)+dimStyle.Render("  ·  "+itoa(len(sec.Cards))+" cards"),
 			"")
 		for _, card := range sec.Cards {
-			lines = append(lines, referenceCardLine(card, keysW, width))
+			lines = append(lines, "  "+referenceCardLine(card, keysW, width-2))
 		}
 		lines = append(lines, "")
 	}
@@ -131,7 +205,7 @@ func (m ReferenceModel) flatLines(width int) (lines []string, starts []int) {
 // keys, then description; a mode badge only when the mode is not normal/any;
 // alternates always appended as secondary "(also …)" text.
 func referenceCardLine(card core.Card, keysW, width int) string {
-	line := "  " + keysStyle.Render(padRight(card.Keys, keysW+2)) + descStyle.Render(card.Description)
+	line := keysStyle.Render(padRight(card.Keys, keysW+2)) + descStyle.Render(card.Description)
 	if card.Mode != core.ModeNormal && card.Mode != core.ModeAny {
 		line += refModeStyle.Render("  [" + string(card.Mode) + "]")
 	}
@@ -144,9 +218,49 @@ func referenceCardLine(card core.Card, keysW, width int) string {
 	return line
 }
 
+// sidebarWidth is the width of the two-pane category sidebar: the widest
+// category name plus room for the selection marker and card count.
+func (m ReferenceModel) sidebarWidth() int {
+	w := 0
+	for _, sec := range m.sections {
+		if lw := lipgloss.Width(sec.Category); lw > w {
+			w = lw
+		}
+	}
+	return w + 8
+}
+
+// paneWidth is the width available to the two-pane card pane, to the right of
+// the sidebar and separator.
+func (m ReferenceModel) paneWidth() int {
+	w := m.width - m.sidebarWidth() - 4
+	if w < 1 {
+		w = 1
+	}
+	return w
+}
+
+// paneLines renders the selected category's cards for the two-pane right pane,
+// using the shared card-line rule.
+func (m ReferenceModel) paneLines(width int) []string {
+	if len(m.sections) == 0 {
+		return nil
+	}
+	sec := m.sections[m.selCat]
+	keysW := m.keysWidth()
+	lines := []string{
+		catHeadStyle.Render(sec.Category) + dimStyle.Render("  ·  "+itoa(len(sec.Cards))+" cards"),
+		"",
+	}
+	for _, card := range sec.Cards {
+		lines = append(lines, referenceCardLine(card, keysW, width))
+	}
+	return lines
+}
+
 func (m ReferenceModel) View() string {
 	if m.showHelp {
-		view := helpView("Reference", referenceBindings)
+		view := helpView("Reference", m.bindings())
 		if m.width == 0 || m.height == 0 {
 			return view
 		}
@@ -155,18 +269,66 @@ func (m ReferenceModel) View() string {
 	if m.width == 0 || m.height == 0 {
 		return "loading…"
 	}
+	if m.layout == core.LayoutTwoPane {
+		return m.twoPaneView()
+	}
+	return m.flatView()
+}
 
+func (m ReferenceModel) flatView() string {
 	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  Reference")
 	hint := keyHint("j/k", "scroll") + faintStyle.Render("   ·   ") +
 		keyHint("ctrl+d/u", "page") + faintStyle.Render("   ·   ") +
 		keyHint("{/}", "category") + faintStyle.Render("   ·   ") +
 		keyHint("g/G", "top/bottom") + faintStyle.Render("   ·   ") +
+		keyHint("tab", "two-pane") + faintStyle.Render("   ·   ") +
 		keyHint("?", "help") + faintStyle.Render("   ·   ") +
 		keyHint("q", "quit")
 
 	lines, _ := m.flatLines(m.width)
 	body := window(lines, m.offset, m.viewportHeight())
 	return header + "\n\n" + body + "\n" + hint
+}
+
+func (m ReferenceModel) twoPaneView() string {
+	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  Reference")
+	hint := keyHint("j/k", "category") + faintStyle.Render("   ·   ") +
+		keyHint("ctrl+d/u", "scroll cards") + faintStyle.Render("   ·   ") +
+		keyHint("g/G", "first/last") + faintStyle.Render("   ·   ") +
+		keyHint("tab", "flat") + faintStyle.Render("   ·   ") +
+		keyHint("?", "help") + faintStyle.Render("   ·   ") +
+		keyHint("q", "quit")
+
+	sideW := m.sidebarWidth()
+	side := make([]string, 0, len(m.sections))
+	for i, sec := range m.sections {
+		marker, sty := "  ", sidebarOff
+		if i == m.selCat {
+			marker, sty = cursorStyle.Render("❯ "), sidebarSel
+		}
+		name := padRight(sec.Category, sideW-6)
+		side = append(side, marker+sty.Render(name)+faintStyle.Render(itoa(len(sec.Cards))))
+	}
+
+	h := m.viewportHeight()
+	paneW := m.paneWidth()
+	left := lipgloss.NewStyle().Width(sideW).Height(h).MaxHeight(h).Render(strings.Join(side, "\n"))
+	sep := sepStyle.Height(h).Render(strings.TrimRight(strings.Repeat("│\n", h), "\n"))
+	right := lipgloss.NewStyle().Width(paneW).Height(h).MaxHeight(h).
+		Render(window(m.paneLines(paneW), m.paneOffset, h))
+
+	body := lipgloss.JoinHorizontal(lipgloss.Top, left, " ", sep, " ", right)
+	return header + "\n\n" + body + "\n" + hint
+}
+
+// bindings is the `?` help set for the current layout: the two layouts share
+// most keys but j/k differ (line scroll vs category selection), and the toggle
+// names where it will switch to.
+func (m ReferenceModel) bindings() []binding {
+	if m.layout == core.LayoutTwoPane {
+		return referenceTwoPaneBindings
+	}
+	return referenceFlatBindings
 }
 
 // window returns the slice of lines visible at offset for a viewport of the

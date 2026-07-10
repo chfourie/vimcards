@@ -46,10 +46,11 @@ var (
 type SetupModel struct {
 	deck    core.Deck
 	src     rand.Source
-	onStart func(activity core.Activity, first core.FirstSide, scope []string)
+	onStart func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string)
 
 	activity core.Activity
 	first    core.FirstSide
+	layout   core.Layout
 
 	cats     []string // every category in the deck, sorted
 	counts   map[string]int
@@ -69,7 +70,8 @@ type SetupModel struct {
 // settings — the hook for persisting them as the next launch's defaults —
 // then hands the program over to the matching drill model, built with src.
 func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first core.FirstSide,
-	scope []string, onStart func(core.Activity, core.FirstSide, []string)) SetupModel {
+	layout core.Layout, scope []string,
+	onStart func(core.Activity, core.FirstSide, core.Layout, []string)) SetupModel {
 
 	cats := core.Categories(deck)
 	counts := make(map[string]int, len(cats))
@@ -90,9 +92,12 @@ func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first cor
 		}
 	}
 
+	if layout == "" {
+		layout = core.LayoutFlat
+	}
 	return SetupModel{
 		deck: deck, src: src, onStart: onStart,
-		activity: activity, first: first,
+		activity: activity, first: first, layout: layout,
 		cats: cats, counts: counts, selected: selected,
 	}
 }
@@ -210,7 +215,7 @@ func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
 	}
 
 	if m.onStart != nil {
-		m.onStart(m.activity, m.first, scope)
+		m.onStart(m.activity, m.first, m.layout, scope)
 	}
 
 	scoped, err := core.Scope(m.deck, scope)
@@ -220,7 +225,14 @@ func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
 	}
 
 	if m.activity == core.ActivityReference {
-		ref := NewReference(core.Reference(m.deck, scope))
+		// Persist the layout whenever it is toggled inside the Reference, so
+		// the Reference reopens the way it was left.
+		onLayout := func(layout core.Layout) {
+			if m.onStart != nil {
+				m.onStart(m.activity, m.first, layout, scope)
+			}
+		}
+		ref := NewReference(core.Reference(m.deck, scope), m.layout, onLayout)
 		ref.width, ref.height = m.width, m.height
 		return ref, nil
 	}

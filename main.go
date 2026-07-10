@@ -110,10 +110,11 @@ func main() {
 			model = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide))
 		}
 	} else {
-		model = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Categories,
-			func(activity core.Activity, first core.FirstSide, scope []string) {
+		model = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Layout,
+			lastUsed.Categories,
+			func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string) {
 				saveLastUsed(configDir, settings.Settings{
-					Activity: activity, FirstSide: first, Categories: scope,
+					Activity: activity, FirstSide: first, Layout: layout, Categories: scope,
 				})
 			})
 	}

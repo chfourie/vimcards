@@ -1,6 +1,7 @@
 // vimcards is a flashcard drill tool for learning Vim & Neovim keys.
-// Running it with no flags opens the setup menu, pre-filled from the
-// last-used settings; drill-configuring flags bypass the menu.
+// Running it with no flags opens the TUI setup menu, pre-filled from the
+// last-used settings; drill-configuring flags bypass the menu. The `web`
+// subcommand serves the browser frontend on localhost instead.
 package main
 
 import (
@@ -15,6 +16,7 @@ import (
 	"github.com/chfourie/vimcards/internal/deck"
 	"github.com/chfourie/vimcards/internal/settings"
 	"github.com/chfourie/vimcards/internal/tui"
+	"github.com/chfourie/vimcards/internal/web"
 )
 
 // categoryFlags collects a repeatable -cat flag into a category scope, e.g.
@@ -29,6 +31,11 @@ func (c *categoryFlags) Set(value string) error {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "web" {
+		runWeb(os.Args[2:])
+		return
+	}
+
 	firstFlag := flag.String("first", "",
 		"first side to present each card on: description, keys, or random (default: last used)")
 	endlessFlag := flag.Bool("endless", false,
@@ -103,6 +110,22 @@ func main() {
 
 	program := tea.NewProgram(model, tea.WithAltScreen())
 	if _, err := program.Run(); err != nil {
+		fail(err)
+	}
+}
+
+// runWeb is the `vimcards web` subcommand: it serves the browser frontend
+// over the same deck file and settings as the TUI, and opens the browser.
+func runWeb(args []string) {
+	fs := flag.NewFlagSet("vimcards web", flag.ExitOnError)
+	port := fs.Int("port", 0, "port to serve on (default: a free ephemeral port)")
+	fs.Parse(args)
+
+	configDir, err := deck.ConfigDir()
+	if err != nil {
+		fail(err)
+	}
+	if err := web.Run(configDir, *port); err != nil {
 		fail(err)
 	}
 }

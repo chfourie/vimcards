@@ -1,0 +1,357 @@
+// Package web is the browser frontend for vimcards: `vimcards web` serves a
+// single embedded page on localhost and opens the browser. Per ADR-0001 the
+// page is a thin view — every drill action, including flipping a card,
+// round-trips through this package's small JSON API, which drives the same
+// core drill sessions the TUI uses. The deck is re-read from the shared deck
+// file at every setup fetch and session start, so deck edits are picked up
+// with the same loading and validation as the TUI.
+package web
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"sync"
+
+	"github.com/chfourie/vimcards/internal/core"
+	"github.com/chfourie/vimcards/internal/deck"
+	"github.com/chfourie/vimcards/internal/settings"
+)
+
+//go:embed page.html
+var pageHTML []byte
+
+// Run seeds the deck if needed (failing fast on a malformed one, like the
+// TUI), then serves the web frontend on localhost and opens the browser.
+// port 0 picks a free ephemeral port.
+func Run(configDir string, port int) error {
+	_, deckPath, seeded, err := deck.Load(configDir)
+	if err != nil {
+		return err
+	}
+	if seeded {
+		fmt.Printf("vimcards: created your deck at %s\n", deckPath)
+	}
+
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return fmt.Errorf("could not listen on localhost: %w", err)
+	}
+	url := fmt.Sprintf("http://%s", ln.Addr())
+	fmt.Printf("vimcards: serving on %s  (ctrl+c to quit)\n", url)
+
+	if err := openBrowser(url); err != nil {
+		fmt.Fprintf(os.Stderr, "vimcards: could not open your browser (%v); open %s yourself\n", err, url)
+	}
+
+	s := &server{configDir: configDir}
+	return http.Serve(ln, s.handler())
+}
+
+// server holds the one live drill session behind the JSON API. Exactly one
+// of deckRun and endless is non-nil once a session has started; starting a
+// new session abandons the old one, which loses nothing (runs are ephemeral).
+type server struct {
+	configDir string
+
+	mu      sync.Mutex
+	deckRun *core.DeckRun
+	endless *core.EndlessRun
+}
+
+func (s *server) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", s.page)
+	mux.HandleFunc("GET /api/setup", s.getSetup)
+	mux.HandleFunc("POST /api/session", s.startSession)
+	mux.HandleFunc("GET /api/session", s.getSession)
+	mux.HandleFunc("POST /api/session/flip", s.flip)
+	mux.HandleFunc("POST /api/session/advance", s.advance)
+	return mux
+}
+
+func (s *server) page(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(pageHTML)
+}
+
+// categoryJSON is one entry of the setup panel's category multi-select: a
+// category present in the deck and how many cards carry it.
+type categoryJSON struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// lastUsedJSON mirrors settings.Settings for the page: the last-used drill
+// settings the setup panel pre-fills from, shared with the TUI menu. Empty
+// Categories mean the whole deck.
+type lastUsedJSON struct {
+	Style      core.DrillStyle `json:"style"`
+	FirstSide  core.FirstSide  `json:"firstSide"`
+	Categories []string        `json:"categories,omitempty"`
+}
+
+// setupJSON is everything the setup panel needs: the categories derived from
+// the deck (with counts) and the same last-used settings the TUI menu
+// pre-fills from.
+type setupJSON struct {
+	DeckPath   string         `json:"deckPath"`
+	DeckSize   int            `json:"deckSize"`
+	Categories []categoryJSON `json:"categories"`
+	LastUsed   lastUsedJSON   `json:"lastUsed"`
+}
+
+func (s *server) getSetup(w http.ResponseWriter, _ *http.Request) {
+	d, deckPath, _, err := deck.Load(s.configDir)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	cats := core.Categories(d)
+	counts := make(map[string]int, len(cats))
+	for _, card := range d {
+		for _, c := range card.Categories {
+			counts[c]++
+		}
+	}
+	catList := make([]categoryJSON, len(cats))
+	for i, c := range cats {
+		catList[i] = categoryJSON{Name: c, Count: counts[c]}
+	}
+
+	lastUsed := settings.Load(s.configDir)
+
+	writeJSON(w, setupJSON{
+		DeckPath: deckPath, DeckSize: len(d),
+		Categories: catList,
+		LastUsed: lastUsedJSON{
+			Style:      lastUsed.Style,
+			FirstSide:  lastUsed.FirstSide,
+			Categories: lastUsed.ScopeWithin(cats),
+		},
+	})
+}
+
+// startRequest is the drill the user configured in the setup panel. Empty
+// Categories mean the whole deck.
+type startRequest struct {
+	Style      string   `json:"style"`
+	FirstSide  string   `json:"firstSide"`
+	Categories []string `json:"categories"`
+}
+
+func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
+	var req startRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("invalid request body: %w", err))
+		return
+	}
+	style, err := core.ParseDrillStyle(req.Style)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	first, err := core.ParseFirstSide(req.FirstSide)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	// Re-read the deck so edits since the last session are picked up, with
+	// the same validation (and error messages) as the TUI.
+	d, _, _, err := deck.Load(s.configDir)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	// Like the TUI menu, an all-selected scope is persisted as "whole deck"
+	// so categories added to the deck later stay in scope by default.
+	scope := req.Categories
+	if coversAll(scope, core.Categories(d)) {
+		scope = nil
+	}
+	scoped, err := core.Scope(d, scope)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	// Persist the chosen settings as the next launch's defaults — shared
+	// with the TUI. Settings are a convenience: failure warns, never blocks.
+	if err := settings.Save(s.configDir, settings.Settings{
+		Style: style, FirstSide: first, Categories: scope,
+	}); err != nil {
+		fmt.Fprintf(os.Stderr, "vimcards: could not save settings: %v\n", err)
+	}
+
+	src := newRandSource()
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.deckRun, s.endless = nil, nil
+	if style == core.StyleEndless {
+		s.endless = core.NewEndlessRun(scoped, src, first)
+	} else {
+		s.deckRun = core.NewDeckRun(scoped, src, first)
+	}
+	writeJSON(w, s.state())
+}
+
+func (s *server) getSession(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.deckRun == nil && s.endless == nil {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no drill session started"))
+		return
+	}
+	writeJSON(w, s.state())
+}
+
+func (s *server) flip(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case s.deckRun != nil:
+		s.deckRun.Flip()
+	case s.endless != nil:
+		s.endless.Flip()
+	default:
+		writeError(w, http.StatusNotFound, fmt.Errorf("no drill session started"))
+		return
+	}
+	writeJSON(w, s.state())
+}
+
+// advanceRequest carries the self-grade for a Deck Run advance. Endless Mode
+// has no grading, so gotIt is ignored there.
+type advanceRequest struct {
+	GotIt *bool `json:"gotIt"`
+}
+
+func (s *server) advance(w http.ResponseWriter, r *http.Request) {
+	var req advanceRequest
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("invalid request body: %w", err))
+			return
+		}
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case s.deckRun != nil:
+		if req.GotIt == nil {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("a Deck Run advance needs a self-grade: gotIt true or false"))
+			return
+		}
+		s.deckRun.Grade(*req.GotIt)
+	case s.endless != nil:
+		s.endless.Advance()
+	default:
+		writeError(w, http.StatusNotFound, fmt.Errorf("no drill session started"))
+		return
+	}
+	writeJSON(w, s.state())
+}
+
+// faceJSON is the card face currently on display — only the visible side's
+// content is ever sent, so the page cannot hold (or leak) the hidden answer
+// and flipping genuinely round-trips per ADR-0001.
+type faceJSON struct {
+	Mode        core.Mode `json:"mode"`
+	Description string    `json:"description,omitempty"`
+	Keys        string    `json:"keys,omitempty"`
+	Alternates  []string  `json:"alternates,omitempty"`
+}
+
+// progressJSON mirrors what the TUI's progress row shows for a Deck Run.
+type progressJSON struct {
+	Pos       int `json:"pos"`
+	Total     int `json:"total"`
+	Remaining int `json:"remaining"`
+	Requeued  int `json:"requeued"`
+}
+
+// stateJSON is the full drill state after any action; the page renders it
+// verbatim. Face is nil once a Deck Run is done. Progress is nil in Endless
+// Mode, which has no position and no end.
+type stateJSON struct {
+	Style       core.DrillStyle `json:"style"`
+	Done        bool            `json:"done"`
+	Flipped     bool            `json:"flipped"`
+	VisibleSide core.Side       `json:"visibleSide,omitempty"`
+	Face        *faceJSON       `json:"face,omitempty"`
+	Progress    *progressJSON   `json:"progress,omitempty"`
+}
+
+// state snapshots the live session for the page. Callers must hold s.mu.
+func (s *server) state() stateJSON {
+	if s.endless != nil {
+		r := s.endless
+		return stateJSON{
+			Style:       core.StyleEndless,
+			Flipped:     r.Flipped(),
+			VisibleSide: r.VisibleSide(),
+			Face:        face(r.Current(), r.VisibleSide()),
+		}
+	}
+
+	r := s.deckRun
+	pos, total := r.Progress()
+	st := stateJSON{
+		Style:    core.StyleDeckRun,
+		Done:     r.Done(),
+		Flipped:  r.Flipped(),
+		Progress: &progressJSON{Pos: pos, Total: total, Remaining: r.Remaining(), Requeued: r.Requeued()},
+	}
+	if card, ok := r.Current(); ok {
+		st.VisibleSide = r.VisibleSide()
+		st.Face = face(card, r.VisibleSide())
+	}
+	return st
+}
+
+// face renders the given side of a card: the description side carries the
+// mode and description; the keys side the canonical combination and any
+// alternates.
+func face(card core.Card, side core.Side) *faceJSON {
+	if side == core.SideKeys {
+		return &faceJSON{Mode: card.Mode, Keys: card.Keys, Alternates: card.Alternates}
+	}
+	return &faceJSON{Mode: card.Mode, Description: card.Description}
+}
+
+// coversAll reports whether the selected categories include every category
+// present in the deck.
+func coversAll(selected, all []string) bool {
+	if len(all) == 0 {
+		return true
+	}
+	have := make(map[string]bool, len(selected))
+	for _, c := range selected {
+		have[c] = true
+	}
+	for _, c := range all {
+		if !have[c] {
+			return false
+		}
+	}
+	return true
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, err error) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+}

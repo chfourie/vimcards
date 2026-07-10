@@ -28,13 +28,13 @@ var (
 )
 
 var (
-	styleOptions     = []core.DrillStyle{core.StyleDeckRun, core.StyleEndless}
-	styleLabels      = map[core.DrillStyle]string{core.StyleDeckRun: "Deck Run", core.StyleEndless: "Endless Mode"}
+	activityOptions  = []core.Activity{core.ActivityDeckRun, core.ActivityEndless}
+	activityLabels   = map[core.Activity]string{core.ActivityDeckRun: "Deck Run", core.ActivityEndless: "Endless Mode"}
 	firstSideOptions = []core.FirstSide{core.FirstSideDescription, core.FirstSideKeys, core.FirstSideRandom}
 )
 
 // SetupModel is the Bubble Tea model for the setup menu, the menu-first
-// launch experience: drill style, first side, and a category multi-select
+// launch experience: activity, first side, and a category multi-select
 // derived from the deck, pre-filled from the last-used settings so the
 // habitual path is `vimcards` + enter. Like the drill models it is a thin
 // view: scope filtering and drill construction stay in core, and persisting
@@ -42,16 +42,16 @@ var (
 type SetupModel struct {
 	deck    core.Deck
 	src     rand.Source
-	onStart func(style core.DrillStyle, first core.FirstSide, scope []string)
+	onStart func(activity core.Activity, first core.FirstSide, scope []string)
 
-	style core.DrillStyle
-	first core.FirstSide
+	activity core.Activity
+	first    core.FirstSide
 
 	cats     []string // every category in the deck, sorted
 	counts   map[string]int
 	selected map[string]bool
 
-	// cursor walks a flat item list: 0 = drill style, 1 = first side,
+	// cursor walks a flat item list: 0 = activity, 1 = first side,
 	// 2..2+len(cats) = the category grid in column-major order.
 	cursor        int
 	notice        string
@@ -60,12 +60,12 @@ type SetupModel struct {
 }
 
 // NewSetup returns the setup menu over deck, pre-selecting the last-used
-// style, first side, and scope (nil scope = whole deck, all categories
+// activity, first side, and scope (nil scope = whole deck, all categories
 // selected). When the user starts the drill it calls onStart with the chosen
 // settings — the hook for persisting them as the next launch's defaults —
 // then hands the program over to the matching drill model, built with src.
-func NewSetup(deck core.Deck, src rand.Source, style core.DrillStyle, first core.FirstSide,
-	scope []string, onStart func(core.DrillStyle, core.FirstSide, []string)) SetupModel {
+func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first core.FirstSide,
+	scope []string, onStart func(core.Activity, core.FirstSide, []string)) SetupModel {
 
 	cats := core.Categories(deck)
 	counts := make(map[string]int, len(cats))
@@ -88,7 +88,7 @@ func NewSetup(deck core.Deck, src rand.Source, style core.DrillStyle, first core
 
 	return SetupModel{
 		deck: deck, src: src, onStart: onStart,
-		style: style, first: first,
+		activity: activity, first: first,
 		cats: cats, counts: counts, selected: selected,
 	}
 }
@@ -155,7 +155,7 @@ func (m SetupModel) catRows() int {
 func (m *SetupModel) horizontal(dir int) {
 	switch m.cursor {
 	case 0:
-		m.style = cycle(styleOptions, m.style, dir)
+		m.activity = cycle(activityOptions, m.activity, dir)
 	case 1:
 		m.first = cycle(firstSideOptions, m.first, dir)
 	default:
@@ -171,7 +171,7 @@ func (m *SetupModel) horizontal(dir int) {
 func (m *SetupModel) toggle() {
 	switch m.cursor {
 	case 0:
-		m.style = cycle(styleOptions, m.style, +1)
+		m.activity = cycle(activityOptions, m.activity, +1)
 	case 1:
 		m.first = cycle(firstSideOptions, m.first, +1)
 	default:
@@ -196,7 +196,7 @@ func (m *SetupModel) toggleAll() {
 }
 
 // startDrill confirms the menu: it reports the chosen settings through
-// onStart and swaps in the drill model for the selected style, scoped per
+// onStart and swaps in the drill model for the selected activity, scoped per
 // the category selection.
 func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
 	scope := m.scope()
@@ -206,7 +206,7 @@ func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
 	}
 
 	if m.onStart != nil {
-		m.onStart(m.style, m.first, scope)
+		m.onStart(m.activity, m.first, scope)
 	}
 
 	scoped, err := core.Scope(m.deck, scope)
@@ -215,7 +215,7 @@ func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	if m.style == core.StyleEndless {
+	if m.activity == core.ActivityEndless {
 		drill := NewEndless(core.NewEndlessRun(scoped, m.src, m.first))
 		drill.width, drill.height = m.width, m.height
 		return drill, nil
@@ -283,13 +283,13 @@ func (m SetupModel) View() string {
 func (m SetupModel) menuView() string {
 	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  set up your drill")
 
-	styleRow := m.fieldRow(0, "Drill style", styleChoices(m.style))
+	activityRow := m.fieldRow(0, "Activity", activityChoices(m.activity))
 	firstRow := m.fieldRow(1, "First side", firstSideChoices(m.first))
 
 	sections := []string{
 		header,
 		"",
-		styleRow,
+		activityRow,
 		firstRow,
 		"",
 		m.categoriesHeader(),
@@ -306,7 +306,7 @@ func (m SetupModel) menuView() string {
 	return lipgloss.JoinVertical(lipgloss.Left, sections...)
 }
 
-// fieldRow renders a horizontal choice field ("Drill style   Deck Run
+// fieldRow renders a horizontal choice field ("Activity   Deck Run
 // Endless Mode") with the selected option picked out and a cursor marker
 // when the row is focused.
 func (m SetupModel) fieldRow(index int, label, choices string) string {
@@ -320,10 +320,10 @@ func (m SetupModel) cursorMarker(index int) string {
 	return "  "
 }
 
-func styleChoices(current core.DrillStyle) string {
-	parts := make([]string, len(styleOptions))
-	for i, opt := range styleOptions {
-		parts[i] = renderChoice(styleLabels[opt], opt == current)
+func activityChoices(current core.Activity) string {
+	parts := make([]string, len(activityOptions))
+	for i, opt := range activityOptions {
+		parts[i] = renderChoice(activityLabels[opt], opt == current)
 	}
 	return strings.Join(parts, "   ")
 }

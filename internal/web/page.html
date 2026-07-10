@@ -423,10 +423,10 @@ body.sl-done .sl-mode { background: var(--good); }
       Your deck lives in a plain YAML file: edit it in vim, and the next drill picks it up.</p>
 
     <div class="field">
-      <span class="label" id="lbl-style">Drill style</span>
-      <div class="seg" role="radiogroup" aria-labelledby="lbl-style">
-        <label><input type="radio" name="style" value="deck-run"><span class="dot" aria-hidden="true"></span>Deck Run</label>
-        <label><input type="radio" name="style" value="endless"><span class="dot" aria-hidden="true"></span>Endless Mode</label>
+      <span class="label" id="lbl-activity">Activity</span>
+      <div class="seg" role="radiogroup" aria-labelledby="lbl-activity">
+        <label><input type="radio" name="activity" value="deck-run"><span class="dot" aria-hidden="true"></span>Deck Run</label>
+        <label><input type="radio" name="activity" value="endless"><span class="dot" aria-hidden="true"></span>Endless Mode</label>
       </div>
     </div>
 
@@ -550,7 +550,7 @@ async function loadSetup() {
 
 function buildSetupForm() {
   const last = setup.lastUsed;
-  document.querySelector(`input[name=style][value="${last.style}"]`).checked = true;
+  document.querySelector(`input[name=activity][value="${last.activity}"]`).checked = true;
   document.querySelector(`input[name=first][value="${last.firstSide}"]`).checked = true;
 
   const wholeDeck = !last.categories || last.categories.length === 0;
@@ -595,7 +595,7 @@ async function startDrill() {
     return;
   }
   const body = {
-    style: document.querySelector("input[name=style]:checked").value,
+    activity: document.querySelector("input[name=activity]:checked").value,
     firstSide: document.querySelector("input[name=first]:checked").value,
     categories: cats,
   };
@@ -661,7 +661,7 @@ async function flipCard() {
 
 async function advance(gotIt) {
   if (busy || !state || state.done) return;
-  if (state.style === "deck-run" && !state.flipped) return;
+  if (state.activity === "deck-run" && !state.flipped) return;
   busy = true;
   try {
     const st = await api("/api/session/advance", gotIt === undefined ? {} : { gotIt });
@@ -680,13 +680,13 @@ async function advance(gotIt) {
 
 // canGrade mirrors the TUI: grading exists only in a Deck Run, after the flip.
 function canGrade() {
-  return state && state.style === "deck-run" && state.flipped && !state.done;
+  return state && state.activity === "deck-run" && state.flipped && !state.done;
 }
 
 function primaryAction() {
   if (!state) return;
   if (!state.flipped) { flipCard(); return; }
-  if (state.style === "endless") advance();
+  if (state.activity === "endless") advance();
   /* a flipped Deck Run card advances only via a grade, like the TUI */
 }
 
@@ -717,9 +717,9 @@ function actionButton(key, label, cls, onclick) {
 
 function updateChrome() {
   // header context
-  const styleName = state && state.style === "endless" ? "Endless Mode" : "Deck Run";
+  const activityName = state && state.activity === "endless" ? "Endless Mode" : "Deck Run";
   $("#top-context").textContent =
-    screen === "drill" || screen === "done" ? "· " + styleName :
+    screen === "drill" || screen === "done" ? "· " + activityName :
     screen === "setup" ? "· set up your drill" : "";
 
   // drill action buttons
@@ -728,7 +728,7 @@ function updateChrome() {
     actions.innerHTML = "";
     if (!state.flipped) {
       actions.appendChild(actionButton("space", "Flip", "", flipCard));
-    } else if (state.style === "deck-run") {
+    } else if (state.activity === "deck-run") {
       actions.appendChild(actionButton("y", "Got it", "good", () => advance(true)));
       actions.appendChild(actionButton("n", "Missed it", "bad", () => advance(false)));
     } else {
@@ -752,8 +752,8 @@ function updateStatusline() {
   if (screen === "drill" && state && state.face) {
     body.dataset.mode = state.face.mode;
     mode.textContent = state.face.mode.toUpperCase();
-    seg.textContent = state.style === "endless" ? "endless" : "deck run";
-    if (state.style === "deck-run") {
+    seg.textContent = state.activity === "endless" ? "endless" : "deck run";
+    if (state.activity === "deck-run") {
       const p = state.progress;
       right.innerHTML =
         `<span>card <span class="em">${p.pos}</span> of ${p.total}</span>` +
@@ -823,7 +823,7 @@ function toggleHelp(open) {
   $("#help").hidden = !open;
   if (!open) return;
   let ctx = screen;
-  if (screen === "drill" && state && state.style === "endless") ctx = "endless";
+  if (screen === "drill" && state && state.activity === "endless") ctx = "endless";
   $("#help-context").textContent = "· " + (
     ctx === "endless" ? "Endless Mode" :
     ctx === "drill" ? "Deck Run" :

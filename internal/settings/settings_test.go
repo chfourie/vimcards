@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/chfourie/vimcards/internal/core"
@@ -18,8 +19,8 @@ func TestLoadReturnsDefaultsWhenNoFileExists(t *testing.T) {
 
 func TestDefaultIsDeckRunDescriptionWholeDeck(t *testing.T) {
 	d := Default()
-	if d.Style != core.StyleDeckRun {
-		t.Errorf("default style = %q, want %q", d.Style, core.StyleDeckRun)
+	if d.Activity != core.ActivityDeckRun {
+		t.Errorf("default activity = %q, want %q", d.Activity, core.ActivityDeckRun)
 	}
 	if d.FirstSide != core.FirstSideDescription {
 		t.Errorf("default first side = %q, want %q", d.FirstSide, core.FirstSideDescription)
@@ -32,7 +33,7 @@ func TestDefaultIsDeckRunDescriptionWholeDeck(t *testing.T) {
 func TestSaveThenLoadRoundTripsLastUsedSettings(t *testing.T) {
 	dir := t.TempDir()
 	saved := Settings{
-		Style:      core.StyleEndless,
+		Activity:   core.ActivityEndless,
 		FirstSide:  core.FirstSideRandom,
 		Categories: []string{"visual mode", "windows/panes"},
 	}
@@ -41,6 +42,53 @@ func TestSaveThenLoadRoundTripsLastUsedSettings(t *testing.T) {
 	}
 	if got := Load(dir); !reflect.DeepEqual(got, saved) {
 		t.Errorf("Load after Save = %+v, want %+v", got, saved)
+	}
+}
+
+func TestLoadReadsPreRenameStyleKeyBackwardCompatibly(t *testing.T) {
+	dir := t.TempDir()
+	// A settings file written before the "drill style" -> "activity" rename,
+	// carrying the old "style" key.
+	src := "style: endless\nfirst-side: keys\ncategories:\n  - marks\n"
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	s := Load(dir)
+	if s.Activity != core.ActivityEndless {
+		t.Errorf("pre-rename style key should load as activity, got %q", s.Activity)
+	}
+	if s.FirstSide != core.FirstSideKeys {
+		t.Errorf("first side should load, got %q", s.FirstSide)
+	}
+	if !reflect.DeepEqual(s.Categories, []string{"marks"}) {
+		t.Errorf("categories should load, got %v", s.Categories)
+	}
+}
+
+func TestLoadPrefersNewActivityKeyOverOldStyleKey(t *testing.T) {
+	dir := t.TempDir()
+	// Both keys present (e.g. a hand-edited file): the new one wins.
+	src := "activity: endless\nstyle: deck-run\n"
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if s := Load(dir); s.Activity != core.ActivityEndless {
+		t.Errorf("new activity key should win, got %q", s.Activity)
+	}
+}
+
+func TestSaveWritesNewActivityKey(t *testing.T) {
+	dir := t.TempDir()
+	if err := Save(dir, Settings{Activity: core.ActivityEndless, FirstSide: core.FirstSideKeys}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, FileName))
+	if err != nil {
+		t.Fatalf("read back: %v", err)
+	}
+	if got := string(data); !strings.Contains(got, "activity: endless") {
+		t.Errorf("saved file should use the activity key, got:\n%s", got)
 	}
 }
 
@@ -72,8 +120,8 @@ func TestLoadDegradesInvalidFieldsIndividually(t *testing.T) {
 	}
 
 	s := Load(dir)
-	if s.Style != core.StyleDeckRun {
-		t.Errorf("invalid style should degrade to default, got %q", s.Style)
+	if s.Activity != core.ActivityDeckRun {
+		t.Errorf("invalid activity should degrade to default, got %q", s.Activity)
 	}
 	if s.FirstSide != core.FirstSideKeys {
 		t.Errorf("valid first side should survive an invalid sibling, got %q", s.FirstSide)

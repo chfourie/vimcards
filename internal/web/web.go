@@ -89,9 +89,9 @@ type categoryJSON struct {
 // settings the setup panel pre-fills from, shared with the TUI menu. Empty
 // Categories mean the whole deck.
 type lastUsedJSON struct {
-	Style      core.DrillStyle `json:"style"`
-	FirstSide  core.FirstSide  `json:"firstSide"`
-	Categories []string        `json:"categories,omitempty"`
+	Activity   core.Activity  `json:"activity"`
+	FirstSide  core.FirstSide `json:"firstSide"`
+	Categories []string       `json:"categories,omitempty"`
 }
 
 // setupJSON is everything the setup panel needs: the categories derived from
@@ -129,7 +129,7 @@ func (s *server) getSetup(w http.ResponseWriter, _ *http.Request) {
 		DeckPath: deckPath, DeckSize: len(d),
 		Categories: catList,
 		LastUsed: lastUsedJSON{
-			Style:      lastUsed.Style,
+			Activity:   lastUsed.Activity,
 			FirstSide:  lastUsed.FirstSide,
 			Categories: lastUsed.ScopeWithin(cats),
 		},
@@ -139,7 +139,7 @@ func (s *server) getSetup(w http.ResponseWriter, _ *http.Request) {
 // startRequest is the drill the user configured in the setup panel. Empty
 // Categories mean the whole deck.
 type startRequest struct {
-	Style      string   `json:"style"`
+	Activity   string   `json:"activity"`
 	FirstSide  string   `json:"firstSide"`
 	Categories []string `json:"categories"`
 }
@@ -150,7 +150,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("invalid request body: %w", err))
 		return
 	}
-	style, err := core.ParseDrillStyle(req.Style)
+	activity, err := core.ParseActivity(req.Activity)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
@@ -184,7 +184,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 	// Persist the chosen settings as the next launch's defaults — shared
 	// with the TUI. Settings are a convenience: failure warns, never blocks.
 	if err := settings.Save(s.configDir, settings.Settings{
-		Style: style, FirstSide: first, Categories: scope,
+		Activity: activity, FirstSide: first, Categories: scope,
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "vimcards: could not save settings: %v\n", err)
 	}
@@ -194,7 +194,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.deckRun, s.endless = nil, nil
-	if style == core.StyleEndless {
+	if activity == core.ActivityEndless {
 		s.endless = core.NewEndlessRun(scoped, src, first)
 	} else {
 		s.deckRun = core.NewDeckRun(scoped, src, first)
@@ -282,12 +282,12 @@ type progressJSON struct {
 // verbatim. Face is nil once a Deck Run is done. Progress is nil in Endless
 // Mode, which has no position and no end.
 type stateJSON struct {
-	Style       core.DrillStyle `json:"style"`
-	Done        bool            `json:"done"`
-	Flipped     bool            `json:"flipped"`
-	VisibleSide core.Side       `json:"visibleSide,omitempty"`
-	Face        *faceJSON       `json:"face,omitempty"`
-	Progress    *progressJSON   `json:"progress,omitempty"`
+	Activity    core.Activity `json:"activity"`
+	Done        bool          `json:"done"`
+	Flipped     bool          `json:"flipped"`
+	VisibleSide core.Side     `json:"visibleSide,omitempty"`
+	Face        *faceJSON     `json:"face,omitempty"`
+	Progress    *progressJSON `json:"progress,omitempty"`
 }
 
 // state snapshots the live session for the page. Callers must hold s.mu.
@@ -295,7 +295,7 @@ func (s *server) state() stateJSON {
 	if s.endless != nil {
 		r := s.endless
 		return stateJSON{
-			Style:       core.StyleEndless,
+			Activity:    core.ActivityEndless,
 			Flipped:     r.Flipped(),
 			VisibleSide: r.VisibleSide(),
 			Face:        face(r.Current(), r.VisibleSide()),
@@ -305,7 +305,7 @@ func (s *server) state() stateJSON {
 	r := s.deckRun
 	pos, total := r.Progress()
 	st := stateJSON{
-		Style:    core.StyleDeckRun,
+		Activity: core.ActivityDeckRun,
 		Done:     r.Done(),
 		Flipped:  r.Flipped(),
 		Progress: &progressJSON{Pos: pos, Total: total, Remaining: r.Remaining(), Requeued: r.Requeued()},

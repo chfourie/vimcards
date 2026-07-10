@@ -1,7 +1,7 @@
-// Package settings persists the user's last-used drill settings — drill
-// style, first side, and category scope — in a small config file alongside
-// the deck, so the setup menu can pre-fill them and the habitual drill is
-// just `vimcards` + enter.
+// Package settings persists the user's last-used drill settings — activity,
+// first side, and category scope — in a small config file alongside the
+// deck, so the setup menu can pre-fill them and the habitual drill is just
+// `vimcards` + enter.
 //
 // Settings are a convenience, never a blocker: loading degrades field by
 // field to defaults (a missing or malformed file, or an invalid value, is
@@ -25,15 +25,15 @@ const FileName = "settings.yaml"
 // Settings are the drill settings persisted between launches. An empty
 // Categories list means the whole deck (the default scope).
 type Settings struct {
-	Style      core.DrillStyle `yaml:"style"`
-	FirstSide  core.FirstSide  `yaml:"first-side"`
-	Categories []string        `yaml:"categories,omitempty"`
+	Activity   core.Activity  `yaml:"activity"`
+	FirstSide  core.FirstSide `yaml:"first-side"`
+	Categories []string       `yaml:"categories,omitempty"`
 }
 
 // Default is the out-of-the-box drill: a Deck Run, description side first,
 // over the whole deck.
 func Default() Settings {
-	return Settings{Style: core.StyleDeckRun, FirstSide: core.FirstSideDescription}
+	return Settings{Activity: core.ActivityDeckRun, FirstSide: core.FirstSideDescription}
 }
 
 // Load reads the last-used settings from configDir/settings.yaml. It never
@@ -49,7 +49,8 @@ func Load(configDir string) Settings {
 	}
 
 	var raw struct {
-		Style      string   `yaml:"style"`
+		Activity   string   `yaml:"activity"`
+		Style      string   `yaml:"style"` // pre-rename key, read for backward compatibility
 		FirstSide  string   `yaml:"first-side"`
 		Categories []string `yaml:"categories"`
 	}
@@ -57,8 +58,14 @@ func Load(configDir string) Settings {
 		return s
 	}
 
-	if style, err := core.ParseDrillStyle(raw.Style); err == nil {
-		s.Style = style
+	// The activity was formerly persisted under "style"; fall back to it so
+	// settings written before the rename keep their effective defaults.
+	activity := raw.Activity
+	if activity == "" {
+		activity = raw.Style
+	}
+	if a, err := core.ParseActivity(activity); err == nil {
+		s.Activity = a
 	}
 	if first, err := core.ParseFirstSide(raw.FirstSide); err == nil {
 		s.FirstSide = first

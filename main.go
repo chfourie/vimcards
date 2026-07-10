@@ -80,9 +80,9 @@ func main() {
 
 	chosen := lastUsed
 	if flagged["endless"] {
-		chosen.Style = core.StyleDeckRun
+		chosen.Activity = core.ActivityDeckRun
 		if *endlessFlag {
-			chosen.Style = core.StyleEndless
+			chosen.Activity = core.ActivityEndless
 		}
 	}
 	if flagged["first"] {
@@ -104,16 +104,16 @@ func main() {
 			fail(err)
 		}
 		saveLastUsed(configDir, chosen)
-		if chosen.Style == core.StyleEndless {
+		if chosen.Activity == core.ActivityEndless {
 			model = tui.NewEndless(core.NewEndlessRun(scoped, src, chosen.FirstSide))
 		} else {
 			model = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide))
 		}
 	} else {
-		model = tui.NewSetup(d, src, lastUsed.Style, lastUsed.FirstSide, lastUsed.Categories,
-			func(style core.DrillStyle, first core.FirstSide, scope []string) {
+		model = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Categories,
+			func(activity core.Activity, first core.FirstSide, scope []string) {
 				saveLastUsed(configDir, settings.Settings{
-					Style: style, FirstSide: first, Categories: scope,
+					Activity: activity, FirstSide: first, Categories: scope,
 				})
 			})
 	}

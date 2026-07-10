@@ -18,9 +18,11 @@ func testDeck(n int) Deck {
 	return deck
 }
 
-// Drive a full run through the public API exactly as a frontend would:
-// current card -> flip -> advance, until the run ends.
-func drainRun(t *testing.T, run *DeckRun) []Card {
+// drainRun drives a full run through the public API exactly as a frontend
+// would: current card -> flip -> grade, until the run ends. grade decides
+// the self-grade for each dealt card (by key); cards not mentioned default
+// to got-it.
+func drainRun(t *testing.T, run *DeckRun, grade func(keys string) bool) []Card {
 	t.Helper()
 	var seen []Card
 	for !run.Done() {
@@ -36,7 +38,11 @@ func drainRun(t *testing.T, run *DeckRun) []Card {
 			t.Fatal("Flip() did not flip the card")
 		}
 		seen = append(seen, card)
-		run.Advance()
+		gotIt := true
+		if grade != nil {
+			gotIt = grade(card.Keys)
+		}
+		run.Grade(gotIt)
 		if len(seen) > 10_000 {
 			t.Fatal("run never ended")
 		}
@@ -48,7 +54,7 @@ func TestDeckRunDealsEveryCardExactlyOnceThenEnds(t *testing.T) {
 	deck := testDeck(15)
 	run := NewDeckRun(deck, rand.NewPCG(1, 2))
 
-	seen := drainRun(t, run)
+	seen := drainRun(t, run, nil)
 
 	if len(seen) != len(deck) {
 		t.Fatalf("saw %d cards, want %d", len(seen), len(deck))
@@ -70,7 +76,7 @@ func TestDeckRunDealsEveryCardExactlyOnceThenEnds(t *testing.T) {
 func TestDeckRunShufflesViaInjectedSource(t *testing.T) {
 	deck := testDeck(15)
 	order := func(seed uint64) []Card {
-		return drainRun(t, NewDeckRun(deck, rand.NewPCG(seed, seed)))
+		return drainRun(t, NewDeckRun(deck, rand.NewPCG(seed, seed)), nil)
 	}
 
 	a1, a2, b := order(1), order(1), order(42)
@@ -92,12 +98,30 @@ func TestDeckRunShufflesViaInjectedSource(t *testing.T) {
 	}
 }
 
-func TestDeckRunAdvanceResetsFlip(t *testing.T) {
+func TestDeckRunGradeResetsFlip(t *testing.T) {
 	run := NewDeckRun(testDeck(3), rand.NewPCG(7, 7))
 	run.Flip()
-	run.Advance()
+	run.Grade(true)
 	if run.Flipped() {
-		t.Error("Advance() must present the next card on its description side")
+		t.Error("Grade() must present the next card on its description side")
+	}
+}
+
+func TestDeckRunGradeInertBeforeFlip(t *testing.T) {
+	run := NewDeckRun(testDeck(3), rand.NewPCG(7, 7))
+	before, _ := run.Current()
+
+	run.Grade(true)
+
+	after, ok := run.Current()
+	if !ok || after.Keys != before.Keys {
+		t.Error("Grade() before Flip() must not advance or retire the card")
+	}
+	if pos, _ := run.Progress(); pos != 1 {
+		t.Errorf("Progress() pos = %d after inert grade, want 1", pos)
+	}
+	if run.Requeued() != 0 {
+		t.Errorf("Requeued() = %d after inert grade, want 0", run.Requeued())
 	}
 }
 
@@ -108,16 +132,150 @@ func TestDeckRunProgress(t *testing.T) {
 		t.Errorf("Progress() = %d/%d, want 1/3", pos, total)
 	}
 	run.Flip()
-	run.Advance()
+	run.Grade(true)
 	if pos, _ = run.Progress(); pos != 2 {
-		t.Errorf("Progress() pos = %d after one advance, want 2", pos)
+		t.Errorf("Progress() pos = %d after one got-it grade, want 2", pos)
 	}
 }
 
 func TestDeckRunSingleCard(t *testing.T) {
 	run := NewDeckRun(testDeck(1), rand.NewPCG(3, 3))
-	seen := drainRun(t, run)
+	seen := drainRun(t, run, nil)
 	if len(seen) != 1 || !run.Done() {
 		t.Errorf("single-card run: saw %d cards, done=%v", len(seen), run.Done())
+	}
+}
+
+// TestDeckRunMissedCardReappearsAfterInitialPass verifies that a card
+// missed on its first deal comes back once the rest of the initial pass has
+// been dealt, and the run only ends once it too has been got.
+func TestDeckRunMissedCardReappearsAfterInitialPass(t *testing.T) {
+	deck := testDeck(5)
+	run := NewDeckRun(deck, rand.NewPCG(9, 9))
+
+	firstCard, _ := run.Current()
+	missedKeys := firstCard.Keys
+
+	var order []string
+	missCount := 0
+	seen := drainRun(t, run, func(keys string) bool {
+		if keys == missedKeys && missCount == 0 {
+			missCount++
+			order = append(order, keys)
+			return false
+		}
+		order = append(order, keys)
+		return true
+	})
+
+	if !run.Done() {
+		t.Fatal("run did not end after all cards got")
+	}
+	if len(seen) != len(deck)+1 {
+		t.Fatalf("saw %d deals, want %d (deck + one re-queue)", len(seen), len(deck)+1)
+	}
+	if order[0] != missedKeys {
+		t.Fatalf("expected missed card dealt first, got %q", order[0])
+	}
+	if order[len(order)-1] != missedKeys {
+		t.Fatalf("expected missed card to reappear last, got %q", order[len(order)-1])
+	}
+	// It must not reappear until the rest of the initial pass has been dealt.
+	for i := 1; i < len(deck); i++ {
+		if order[i] == missedKeys {
+			t.Fatalf("missed card reappeared at position %d, before the initial pass finished", i)
+		}
+	}
+}
+
+// TestDeckRunEndsOnlyWhenAllCardsGotOnce verifies Done() stays false while
+// any card, including re-queued misses, has not yet been graded got-it.
+func TestDeckRunEndsOnlyWhenAllCardsGotOnce(t *testing.T) {
+	deck := testDeck(4)
+	run := NewDeckRun(deck, rand.NewPCG(2, 2))
+
+	missed := map[string]bool{}
+	firstFour := 0
+	drainRun(t, run, func(keys string) bool {
+		if firstFour < len(deck) && !missed[keys] {
+			firstFour++
+			missed[keys] = true
+			return false // miss every card once on its first deal
+		}
+		return true
+	})
+
+	if !run.Done() {
+		t.Fatal("run should be done once every card has been got once")
+	}
+	if run.Requeued() != len(deck) {
+		t.Errorf("Requeued() = %d, want %d (every card missed once)", run.Requeued(), len(deck))
+	}
+}
+
+// TestDeckRunRepeatedlyMissedCardKeepsReturning verifies a card missed
+// several times in a row keeps getting re-queued until finally got.
+func TestDeckRunRepeatedlyMissedCardKeepsReturning(t *testing.T) {
+	deck := testDeck(3)
+	run := NewDeckRun(deck, rand.NewPCG(11, 11))
+
+	target, _ := run.Current()
+	misses := 0
+	const wantMisses = 3
+
+	deals := drainRun(t, run, func(keys string) bool {
+		if keys == target.Keys && misses < wantMisses {
+			misses++
+			return false
+		}
+		return true
+	})
+
+	if misses != wantMisses {
+		t.Fatalf("target card was missed %d times, want %d", misses, wantMisses)
+	}
+	targetDeals := 0
+	for _, c := range deals {
+		if c.Keys == target.Keys {
+			targetDeals++
+		}
+	}
+	if targetDeals != wantMisses+1 {
+		t.Errorf("target card dealt %d times, want %d (misses + final got-it)", targetDeals, wantMisses+1)
+	}
+	if run.Requeued() != wantMisses {
+		t.Errorf("Requeued() = %d, want %d", run.Requeued(), wantMisses)
+	}
+	if !run.Done() {
+		t.Error("run should be done once the repeatedly missed card is finally got")
+	}
+}
+
+func TestDeckRunRemainingAndRequeuedCounters(t *testing.T) {
+	deck := testDeck(3)
+	run := NewDeckRun(deck, rand.NewPCG(5, 5))
+
+	if r := run.Remaining(); r != 3 {
+		t.Fatalf("Remaining() = %d, want 3", r)
+	}
+	if r := run.Requeued(); r != 0 {
+		t.Fatalf("Requeued() = %d, want 0", r)
+	}
+
+	run.Flip()
+	run.Grade(false) // miss: card goes to the back, remaining count unchanged
+
+	if r := run.Remaining(); r != 3 {
+		t.Errorf("Remaining() = %d after a miss, want 3 (card re-queued, not lost)", r)
+	}
+	if r := run.Requeued(); r != 1 {
+		t.Errorf("Requeued() = %d after one miss, want 1", r)
+	}
+
+	run.Flip()
+	run.Grade(true) // got it: remaining drops
+
+	if r := run.Remaining(); r != 2 {
+		t.Errorf("Remaining() = %d after a got-it grade, want 2", r)
 	}
 }

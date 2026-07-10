@@ -22,6 +22,7 @@ var (
 	text    = lipgloss.AdaptiveColor{Light: "#2E2E2E", Dark: "#E6E6F0"}
 	keysCol = lipgloss.AdaptiveColor{Light: "#0F766E", Dark: "#94E2D5"}
 	goodCol = lipgloss.AdaptiveColor{Light: "#16A34A", Dark: "#A6E3A1"}
+	warnCol = lipgloss.AdaptiveColor{Light: "#CA8A04", Dark: "#F9E2AF"}
 
 	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(accent)
 	dimStyle   = lipgloss.NewStyle().Foreground(subtle)
@@ -78,11 +79,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			switch {
 			case m.run.Done():
 				return m, tea.Quit
-			case m.run.Flipped():
-				m.run.Advance()
-			default:
+			case !m.run.Flipped():
 				m.run.Flip()
 			}
+		case "y":
+			m.run.Grade(true)
+		case "n":
+			m.run.Grade(false)
 		}
 	}
 	return m, nil
@@ -111,7 +114,9 @@ func (m Model) cardView() string {
 	if m.run.Flipped() {
 		face = keysFace(card)
 		sideLabel = "keys side"
-		hint = keyHint("space/enter", "next card") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+		hint = keyHint("y", "got it") + faintStyle.Render("   ·   ") +
+			keyHint("n", "missed it") + faintStyle.Render("   ·   ") +
+			keyHint("q", "quit")
 	} else {
 		face = descriptionFace(card)
 		sideLabel = "description side"
@@ -121,6 +126,10 @@ func (m Model) cardView() string {
 	progress := dimStyle.Render("card ") +
 		lipgloss.NewStyle().Foreground(text).Bold(true).Render(itoa(pos)) +
 		dimStyle.Render(" of "+itoa(total)) +
+		faintStyle.Render("   ·   ") +
+		dimStyle.Render(itoa(m.run.Remaining())+" remaining") +
+		faintStyle.Render("   ·   ") +
+		requeuedBadge(m.run.Requeued()) +
 		faintStyle.Render("   ·   ") +
 		faintStyle.Render(sideLabel)
 
@@ -162,6 +171,17 @@ func keysFace(card core.Card) string {
 
 func (m Model) endView() string {
 	_, total := m.run.Progress()
+	requeued := m.run.Requeued()
+
+	summary := "You got all " + itoa(total) + " cards."
+	if requeued > 0 {
+		plural := "s"
+		if requeued == 1 {
+			plural = ""
+		}
+		summary = "You got all " + itoa(total) + " cards, with " + itoa(requeued) +
+			" re-queue" + plural + " along the way."
+	}
 
 	box := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
@@ -171,7 +191,7 @@ func (m Model) endView() string {
 		Render(lipgloss.JoinVertical(lipgloss.Center,
 			lipgloss.NewStyle().Bold(true).Foreground(goodCol).Render("✓ Run complete"),
 			"",
-			descStyle.Render("You went through all "+itoa(total)+" cards."),
+			descStyle.Render(summary),
 		))
 
 	return lipgloss.JoinVertical(lipgloss.Center,
@@ -181,6 +201,15 @@ func (m Model) endView() string {
 		"",
 		keyHint("q/esc/enter", "exit"),
 	)
+}
+
+// requeuedBadge renders the running re-queue count, dimmed to grey at zero
+// and picked out in amber once cards have come back for another try.
+func requeuedBadge(n int) string {
+	if n == 0 {
+		return faintStyle.Render("0 re-queued")
+	}
+	return lipgloss.NewStyle().Foreground(warnCol).Render(itoa(n) + " re-queued")
 }
 
 func modeBadge(mode core.Mode) string {

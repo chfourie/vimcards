@@ -1,6 +1,6 @@
 # 09 — Comprehensive starter deck (~250 cards)
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 
@@ -21,3 +21,17 @@ Replace the sample deck with the full curated starter deck: comprehensive core V
 ## Blocked by
 
 - `01-walking-skeleton-deck-run-tui.md`
+
+## Comments
+
+**2026-07-10 (agent)** — Implemented. Replaced `internal/deck/sample.yaml` (16 cards) with
+`internal/deck/starter.yaml`: 269 cards across all 17 PRD categories plus `neovim defaults`
+(22 cards, covering `Y`, `Q`, `gcc`/`gc{motion}`/visual `gc`, `]d`/`[d`/`<C-w>d`, `K`, `<C-l>`,
+terminal-mode `<C-\><C-n>`, plus 0.11 LSP defaults `grn`/`grr`/`gra`/`gri`/`gO`/insert `<C-s>`
+and unimpaired-style `]b`/`[b`/`]q`/`[q`). `deck.Sample()` renamed to `deck.Starter()` per the
+glossary term. Canonical forms with synonyms as alternates (`ZZ` → `:wq`/`:x`, `S` → `cc`,
+`<C-^>` → `:b#`, `]b` → `:bnext`, …); placeholders use `{char}`/`{reg}`/`{motion}` and keys use
+`<C-w>`/`<Esc>` notation. Tests: validity (parses + per-card schema validation via `ParseDeck`),
+comprehensiveness (>= 240 cards, all 18 categories present), and neovim-defaults key coverage.
+Also audited: no duplicate mode+keys pairs, no card that is another card's alternate, every card
+categorised.

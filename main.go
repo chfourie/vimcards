@@ -1,5 +1,5 @@
 // vimcards is a flashcard drill tool for learning Vim & Neovim keys.
-// Running it starts a Deck Run over the embedded sample deck in the TUI.
+// Running it starts a Deck Run over the user's deck in the TUI.
 package main
 
 import (

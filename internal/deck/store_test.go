@@ -52,7 +52,7 @@ func TestLoadSeedsStarterDeckOnFirstRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected deck file to be written to %s: %v", path, err)
 	}
-	if string(written) != string(sampleYAML) {
+	if string(written) != string(starterYAML) {
 		t.Error("written deck file does not match the embedded starter deck")
 	}
 }

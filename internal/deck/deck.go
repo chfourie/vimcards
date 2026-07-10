@@ -7,10 +7,11 @@ import (
 	"github.com/chfourie/vimcards/internal/core"
 )
 
-//go:embed sample.yaml
-var sampleYAML []byte
+//go:embed starter.yaml
+var starterYAML []byte
 
-// Sample returns the embedded sample deck of real Vim cards.
-func Sample() (core.Deck, error) {
-	return core.ParseDeck(sampleYAML)
+// Starter returns the embedded starter deck: comprehensive core Vim coverage
+// plus Neovim-specific defaults.
+func Starter() (core.Deck, error) {
+	return core.ParseDeck(starterYAML)
 }

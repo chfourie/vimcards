@@ -45,7 +45,7 @@ func Load(configDir string) (d core.Deck, path string, seeded bool, err error) {
 		if err := os.MkdirAll(configDir, 0o755); err != nil {
 			return nil, path, false, fmt.Errorf("could not create config directory %s: %w", configDir, err)
 		}
-		if err := os.WriteFile(path, sampleYAML, 0o644); err != nil {
+		if err := os.WriteFile(path, starterYAML, 0o644); err != nil {
 			return nil, path, false, fmt.Errorf("could not write starter deck to %s: %w", path, err)
 		}
 		seeded = true

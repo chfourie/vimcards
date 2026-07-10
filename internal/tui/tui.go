@@ -1,0 +1,201 @@
+// Package tui is the terminal frontend for vimcards. It is a thin view over
+// the core drill-session API (per ADR-0001): it renders the current card and
+// translates keypresses into core calls, holding no drill logic of its own.
+package tui
+
+import (
+	"strconv"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/chfourie/vimcards/internal/core"
+)
+
+const cardWidth = 56
+
+var (
+	accent  = lipgloss.AdaptiveColor{Light: "#7C3AED", Dark: "#B794F6"}
+	subtle  = lipgloss.AdaptiveColor{Light: "#9A9A9A", Dark: "#5C5F77"}
+	faint   = lipgloss.AdaptiveColor{Light: "#B8B8B8", Dark: "#45475A"}
+	text    = lipgloss.AdaptiveColor{Light: "#2E2E2E", Dark: "#E6E6F0"}
+	keysCol = lipgloss.AdaptiveColor{Light: "#0F766E", Dark: "#94E2D5"}
+	goodCol = lipgloss.AdaptiveColor{Light: "#16A34A", Dark: "#A6E3A1"}
+
+	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(accent)
+	dimStyle   = lipgloss.NewStyle().Foreground(subtle)
+	faintStyle = lipgloss.NewStyle().Foreground(faint)
+
+	cardStyle = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(faint).
+			Padding(1, 3).
+			Width(cardWidth).
+			Align(lipgloss.Center)
+
+	descStyle = lipgloss.NewStyle().Foreground(text)
+	keysStyle = lipgloss.NewStyle().Bold(true).Foreground(keysCol)
+	altStyle  = lipgloss.NewStyle().Foreground(subtle).Italic(true)
+
+	keyHintStyle = lipgloss.NewStyle().Foreground(text)
+)
+
+var modeColors = map[core.Mode]lipgloss.AdaptiveColor{
+	core.ModeNormal:          {Light: "#2563EB", Dark: "#89B4FA"},
+	core.ModeInsert:          {Light: "#16A34A", Dark: "#A6E3A1"},
+	core.ModeVisual:          {Light: "#9333EA", Dark: "#CBA6F7"},
+	core.ModeVisualLine:      {Light: "#9333EA", Dark: "#CBA6F7"},
+	core.ModeVisualBlock:     {Light: "#9333EA", Dark: "#CBA6F7"},
+	core.ModeCommand:         {Light: "#CA8A04", Dark: "#F9E2AF"},
+	core.ModeOperatorPending: {Light: "#0891B2", Dark: "#89DCEB"},
+	core.ModeTerminal:        {Light: "#DC2626", Dark: "#F38BA8"},
+	core.ModeAny:             {Light: "#6B7280", Dark: "#9399B2"},
+}
+
+// Model is the Bubble Tea model for a Deck Run.
+type Model struct {
+	run           *core.DeckRun
+	width, height int
+}
+
+// New returns a TUI model driving the given Deck Run.
+func New(run *core.DeckRun) Model {
+	return Model{run: run}
+}
+
+func (m Model) Init() tea.Cmd { return nil }
+
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+	case tea.KeyMsg:
+		switch msg.String() {
+		case "q", "esc", "ctrl+c":
+			return m, tea.Quit
+		case " ", "enter":
+			switch {
+			case m.run.Done():
+				return m, tea.Quit
+			case m.run.Flipped():
+				m.run.Advance()
+			default:
+				m.run.Flip()
+			}
+		}
+	}
+	return m, nil
+}
+
+func (m Model) View() string {
+	var view string
+	if m.run.Done() {
+		view = m.endView()
+	} else {
+		view = m.cardView()
+	}
+	if m.width == 0 || m.height == 0 {
+		return view
+	}
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
+}
+
+func (m Model) cardView() string {
+	card, _ := m.run.Current()
+	pos, total := m.run.Progress()
+
+	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  Deck Run")
+
+	var face, sideLabel, hint string
+	if m.run.Flipped() {
+		face = keysFace(card)
+		sideLabel = "keys side"
+		hint = keyHint("space/enter", "next card") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+	} else {
+		face = descriptionFace(card)
+		sideLabel = "description side"
+		hint = keyHint("space/enter", "flip") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+	}
+
+	progress := dimStyle.Render("card ") +
+		lipgloss.NewStyle().Foreground(text).Bold(true).Render(itoa(pos)) +
+		dimStyle.Render(" of "+itoa(total)) +
+		faintStyle.Render("   ·   ") +
+		faintStyle.Render(sideLabel)
+
+	return lipgloss.JoinVertical(lipgloss.Center,
+		header,
+		"",
+		cardStyle.Render(face),
+		"",
+		progress,
+		"",
+		hint,
+	)
+}
+
+// descriptionFace renders the description side: the Vim mode and a
+// description of the action/motion.
+func descriptionFace(card core.Card) string {
+	return lipgloss.JoinVertical(lipgloss.Center,
+		modeBadge(card.Mode),
+		"",
+		descStyle.Render(card.Description),
+	)
+}
+
+// keysFace renders the keys side: the canonical combination, with any
+// alternates as secondary information.
+func keysFace(card core.Card) string {
+	lines := []string{
+		modeBadge(card.Mode),
+		"",
+		keysStyle.Render(card.Keys),
+	}
+	if len(card.Alternates) > 0 {
+		lines = append(lines, "",
+			altStyle.Render("also  "+strings.Join(card.Alternates, "   ")))
+	}
+	return lipgloss.JoinVertical(lipgloss.Center, lines...)
+}
+
+func (m Model) endView() string {
+	_, total := m.run.Progress()
+
+	box := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(goodCol).
+		Padding(1, 4).
+		Align(lipgloss.Center).
+		Render(lipgloss.JoinVertical(lipgloss.Center,
+			lipgloss.NewStyle().Bold(true).Foreground(goodCol).Render("✓ Run complete"),
+			"",
+			descStyle.Render("You went through all "+itoa(total)+" cards."),
+		))
+
+	return lipgloss.JoinVertical(lipgloss.Center,
+		titleStyle.Render("vimcards")+dimStyle.Render("  ·  Deck Run"),
+		"",
+		box,
+		"",
+		keyHint("q/esc/enter", "exit"),
+	)
+}
+
+func modeBadge(mode core.Mode) string {
+	color, ok := modeColors[mode]
+	if !ok {
+		color = modeColors[core.ModeAny]
+	}
+	return lipgloss.NewStyle().
+		Bold(true).
+		Foreground(color).
+		Render("· " + strings.ToUpper(string(mode)) + " ·")
+}
+
+func keyHint(key, action string) string {
+	return keyHintStyle.Render(key) + dimStyle.Render(" "+action)
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }

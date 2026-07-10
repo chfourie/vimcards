@@ -19,6 +19,10 @@ import (
 	"github.com/chfourie/vimcards/internal/web"
 )
 
+// version is the build version, stamped in by the release build via
+// -ldflags "-X main.version=..."; it stays "dev" for local builds.
+var version = "dev"
+
 // categoryFlags collects a repeatable -cat flag into a category scope, e.g.
 // -cat "visual mode" -cat "windows/panes".
 type categoryFlags []string
@@ -43,7 +47,13 @@ func main() {
 	var catFlags categoryFlags
 	flag.Var(&catFlags, "cat",
 		"restrict the drill to a category; repeatable to union categories (default: last used)")
+	versionFlag := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+
+	if *versionFlag {
+		fmt.Printf("vimcards %s\n", version)
+		return
+	}
 
 	configDir, err := deck.ConfigDir()
 	if err != nil {

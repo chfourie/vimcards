@@ -304,6 +304,142 @@ main {
 .done-box .big { color: var(--good); font-weight: 700; font-size: 1.15rem; letter-spacing: .04em; }
 .done-box .summary { font-family: var(--serif); font-size: 1.2rem; line-height: 1.5; max-width: 30ch; text-wrap: balance; }
 
+/* ---------- reference ---------- */
+#screen-reference {
+  width: min(880px, 100%);
+  display: flex; flex-direction: column;
+  gap: 1.1rem;
+  align-self: flex-start;
+  align-items: stretch;
+}
+.ref-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem; flex-wrap: wrap;
+}
+.ref-count { color: var(--faint); font-size: .82rem; }
+.ref-toggle {
+  display: inline-flex; gap: .25rem;
+  padding: .22rem;
+  background: var(--surface2);
+  border: 1px solid var(--line); border-radius: 999px;
+}
+.ref-tog {
+  padding: .38rem .95rem;
+  border-radius: 999px;
+  color: var(--subtle); font-size: .8rem; font-weight: 600;
+  letter-spacing: .04em;
+  transition: color .15s ease, background .15s ease;
+}
+.ref-tog:hover { color: var(--ink); }
+.ref-tog[aria-selected="true"] {
+  background: var(--surface); color: var(--accent);
+  box-shadow: 0 1px 3px rgb(32 30 40 / .12);
+}
+
+/* flat layout */
+.ref-jump {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; gap: .4rem;
+  padding: .75rem 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.ref-jump button {
+  padding: .3rem .7rem;
+  border: 1px solid var(--line); border-radius: 999px;
+  color: var(--subtle); font-size: .76rem;
+  transition: border-color .15s ease, color .15s ease;
+}
+.ref-jump button:hover { border-color: var(--faint); color: var(--ink); }
+.ref-jump button .n { color: var(--faint); margin-left: .35em; font-size: .9em; }
+.ref-column { display: flex; flex-direction: column; gap: 1.9rem; padding-top: 1rem; }
+
+.ref-section { display: flex; flex-direction: column; gap: .1rem; }
+.ref-cat-head {
+  display: flex; align-items: baseline; gap: .7rem;
+  padding-bottom: .55rem; margin-bottom: .5rem;
+  border-bottom: 1px solid var(--line);
+}
+.ref-cat-head h2 {
+  font-family: var(--serif); font-size: 1.15rem; font-weight: 700;
+  color: var(--ink); letter-spacing: .01em;
+}
+.ref-cat-head .n { color: var(--faint); font-size: .78rem; }
+
+/* two-pane layout */
+.ref-twopane {
+  display: grid; grid-template-columns: minmax(160px, 220px) 1fr;
+  gap: 1.4rem;
+  align-items: start;
+}
+.ref-sidebar {
+  display: flex; flex-direction: column; gap: .2rem;
+  position: sticky; top: 1rem;
+}
+.ref-sidebar button {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .6rem;
+  padding: .5rem .8rem;
+  border-radius: 9px;
+  color: var(--subtle); font-size: .86rem; text-align: left;
+  border: 1px solid transparent;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.ref-sidebar button:hover { color: var(--ink); background: var(--surface2); }
+.ref-sidebar button .n { color: var(--faint); font-size: .76rem; }
+.ref-sidebar button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  color: var(--accent); font-weight: 600;
+}
+.ref-sidebar button[aria-selected="true"] .n { color: var(--accent); }
+.ref-pane { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+
+/* shared card line */
+.ref-line {
+  display: flex; align-items: baseline; flex-wrap: wrap;
+  gap: .1rem .8rem;
+  padding: .5rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+.ref-line .rkeys {
+  flex: 0 0 auto; min-width: 5.5rem;
+  font-weight: 700; color: var(--keys);
+  overflow-wrap: anywhere;
+}
+.ref-line .rdesc { flex: 1 1 14rem; font-family: var(--serif); color: var(--ink); }
+.ref-badge {
+  font-size: .66rem; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--mode, var(--subtle));
+  border: 1px solid currentColor; border-radius: 5px;
+  padding: .05rem .35rem;
+  align-self: center;
+}
+.ref-badge[data-mode="insert"]           { --mode: var(--mode-insert); }
+.ref-badge[data-mode="visual"],
+.ref-badge[data-mode="visual-line"],
+.ref-badge[data-mode="visual-block"]     { --mode: var(--mode-visual); }
+.ref-badge[data-mode="command"]          { --mode: var(--mode-command); }
+.ref-badge[data-mode="operator-pending"] { --mode: var(--mode-operator); }
+.ref-badge[data-mode="terminal"]         { --mode: var(--mode-terminal); }
+.ref-alts { flex-basis: 100%; color: var(--faint); font-size: .78rem; }
+.ref-alts code {
+  font-family: var(--mono); color: var(--subtle);
+  background: var(--surface2);
+  border: 1px solid var(--line); border-radius: 5px;
+  padding: .05rem .38rem; margin: 0 .12rem;
+}
+.ref-empty { color: var(--faint); font-size: .9rem; padding: 2rem 0; text-align: center; }
+
+.field.dimmed { opacity: .42; }
+.field.dimmed .seg label { cursor: default; }
+
+@media (max-width: 620px) {
+  .ref-twopane { grid-template-columns: 1fr; }
+  .ref-sidebar { position: static; flex-direction: row; flex-wrap: wrap; }
+}
+
 /* ---------- error ---------- */
 #screen-error { width: min(680px, 100%); display: flex; flex-direction: column; gap: 1.3rem; }
 .error-title { color: var(--bad); font-weight: 700; letter-spacing: .06em; }
@@ -427,10 +563,11 @@ body.sl-done .sl-mode { background: var(--good); }
       <div class="seg" role="radiogroup" aria-labelledby="lbl-activity">
         <label><input type="radio" name="activity" value="deck-run"><span class="dot" aria-hidden="true"></span>Deck Run</label>
         <label><input type="radio" name="activity" value="endless"><span class="dot" aria-hidden="true"></span>Endless Mode</label>
+        <label><input type="radio" name="activity" value="reference"><span class="dot" aria-hidden="true"></span>Reference</label>
       </div>
     </div>
 
-    <div class="field">
+    <div class="field" id="field-first">
       <span class="label" id="lbl-first">First side</span>
       <div class="seg" role="radiogroup" aria-labelledby="lbl-first">
         <label><input type="radio" name="first" value="description"><span class="dot" aria-hidden="true"></span>description</label>
@@ -473,6 +610,28 @@ body.sl-done .sl-mode { background: var(--good); }
       <button class="kbtn primary" id="btn-again"><kbd>⏎</kbd><span>New drill</span></button>
     </div>
   </section>
+
+  <section id="screen-reference" hidden>
+    <div class="ref-bar">
+      <div class="ref-count" id="ref-count"></div>
+      <div class="ref-toggle" role="tablist" aria-label="Reference layout">
+        <button class="ref-tog" id="tog-flat" role="tab" data-layout="flat">flat</button>
+        <button class="ref-tog" id="tog-twopane" role="tab" data-layout="two-pane">two-pane</button>
+      </div>
+    </div>
+
+    <div class="ref-flat" id="ref-flat" hidden>
+      <nav class="ref-jump" id="ref-jump" aria-label="Jump to category"></nav>
+      <div class="ref-column" id="ref-column"></div>
+    </div>
+
+    <div class="ref-twopane" id="ref-twopane" hidden>
+      <aside class="ref-sidebar" id="ref-sidebar" role="tablist" aria-label="Categories"></aside>
+      <div class="ref-pane" id="ref-pane"></div>
+    </div>
+
+    <div class="ref-empty" id="ref-empty" hidden>No cards in scope.</div>
+  </section>
 </main>
 
 <div class="overlay" id="help" hidden>
@@ -502,7 +661,10 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
 
 let setup = null;   // /api/setup payload
 let state = null;   // latest /api/session state
-let screen = "boot"; // boot | error | setup | drill | done
+let reference = null; // /api/reference payload while reading the Reference
+let refLayout = "flat"; // reference layout: flat | two-pane
+let refSelCat = 0;  // two-pane: selected sidebar category index
+let screen = "boot"; // boot | error | setup | drill | done | reference
 let helpOpen = false;
 let busy = false;
 
@@ -523,7 +685,7 @@ async function api(path, body) {
 
 function showScreen(name) {
   screen = name;
-  for (const s of ["error", "setup", "drill", "done"]) {
+  for (const s of ["error", "setup", "drill", "done", "reference"]) {
     $("#screen-" + s).hidden = s !== name;
   }
   $("#btn-menu").hidden = name === "setup" || name === "error";
@@ -552,6 +714,8 @@ function buildSetupForm() {
   const last = setup.lastUsed;
   document.querySelector(`input[name=activity][value="${last.activity}"]`).checked = true;
   document.querySelector(`input[name=first][value="${last.firstSide}"]`).checked = true;
+  refLayout = last.layout === "two-pane" ? "two-pane" : "flat";
+  reflectActivity();
 
   const wholeDeck = !last.categories || last.categories.length === 0;
   const preselected = new Set(last.categories || []);
@@ -574,6 +738,22 @@ function selectedCategories() {
   return [...document.querySelectorAll("#chips input:checked")].map((i) => i.value);
 }
 
+function currentActivity() {
+  return document.querySelector("input[name=activity]:checked").value;
+}
+
+// reflectActivity mirrors the TUI: First side only applies to the drills, so
+// it renders dimmed and inert while Reference is the chosen Activity, and the
+// start button names what it will open.
+function reflectActivity() {
+  const isRef = currentActivity() === "reference";
+  const field = $("#field-first");
+  field.classList.toggle("dimmed", isRef);
+  field.setAttribute("aria-disabled", isRef ? "true" : "false");
+  for (const i of document.querySelectorAll("input[name=first]")) i.disabled = isRef;
+  $("#btn-start").querySelector("span").textContent = isRef ? "Open reference" : "Start drill";
+}
+
 function updateCatSummary() {
   const sel = selectedCategories().length;
   const total = setup.categories.length;
@@ -591,11 +771,15 @@ function toggleAllCategories() {
 async function startDrill() {
   const cats = selectedCategories();
   if (cats.length === 0 && setup.categories.length > 0) {
-    $("#notice").textContent = "select at least one category to drill";
+    $("#notice").textContent = "select at least one category";
+    return;
+  }
+  if (currentActivity() === "reference") {
+    openReference(cats);
     return;
   }
   const body = {
-    activity: document.querySelector("input[name=activity]:checked").value,
+    activity: currentActivity(),
     firstSide: document.querySelector("input[name=first]:checked").value,
     categories: cats,
   };
@@ -702,7 +886,131 @@ function showDone(st) {
 
 function backToMenu() {
   state = null;
+  reference = null;
   loadSetup();
+}
+
+/* ---------- reference (read-only, ADR-0001 thin view) ---------- */
+
+// openReference fetches the scoped, category-grouped Reference from the
+// read-only endpoint and renders it. Nothing is graded, flipped, or mutated.
+async function openReference(cats) {
+  const qs = cats.map((c) => "cat=" + encodeURIComponent(c)).join("&");
+  try {
+    reference = await api("/api/reference" + (qs ? "?" + qs : ""));
+  } catch (err) {
+    $("#notice").textContent = err.message;
+    return;
+  }
+  refSelCat = 0;
+  showScreen("reference");
+  renderReference();
+}
+
+// refCardLineHTML renders one card line by the shared rule: canonical keys,
+// then description; a mode badge only when the mode is not normal/any;
+// alternates appended as secondary "(also …)" text.
+function refCardLineHTML(card) {
+  let badge = "";
+  if (card.mode !== "normal" && card.mode !== "any") {
+    badge = `<span class="ref-badge" data-mode="${esc(card.mode)}">${esc(card.mode)}</span>`;
+  }
+  let alts = "";
+  if (card.alternates && card.alternates.length) {
+    alts = `<span class="ref-alts">(also ` +
+      card.alternates.map((a) => `<code>${esc(a)}</code>`).join("") + `)</span>`;
+  }
+  return `<div class="ref-line">` +
+    `<span class="rkeys">${esc(card.keys)}</span>` +
+    `<span class="rdesc">${esc(card.description)}</span>` +
+    badge + alts + `</div>`;
+}
+
+function refSectionCards(sec) {
+  return sec.cards.map(refCardLineHTML).join("");
+}
+
+function renderReference() {
+  const sections = (reference && reference.sections) || [];
+  const total = sections.reduce((n, s) => n + s.cards.length, 0);
+  $("#ref-count").textContent =
+    `${sections.length} categor${sections.length === 1 ? "y" : "ies"} · ${total} card line${total === 1 ? "" : "s"}`;
+
+  for (const b of document.querySelectorAll(".ref-tog")) {
+    b.setAttribute("aria-selected", b.dataset.layout === refLayout ? "true" : "false");
+  }
+
+  const empty = sections.length === 0;
+  $("#ref-empty").hidden = !empty;
+  $("#ref-flat").hidden = empty || refLayout !== "flat";
+  $("#ref-twopane").hidden = empty || refLayout !== "two-pane";
+  if (empty) return;
+
+  if (refLayout === "two-pane") renderRefTwoPane(sections);
+  else renderRefFlat(sections);
+  updateChrome();
+}
+
+// renderRefFlat draws the flat layout: a sticky category-jump bar over one
+// scrolling column of category sections.
+function renderRefFlat(sections) {
+  const jump = $("#ref-jump");
+  jump.innerHTML = "";
+  sections.forEach((sec, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = `${esc(sec.category)}<span class="n">${sec.cards.length}</span>`;
+    b.addEventListener("click", () => {
+      document.getElementById("ref-sec-" + i)
+        .scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    jump.appendChild(b);
+  });
+
+  $("#ref-column").innerHTML = sections.map((sec, i) =>
+    `<section class="ref-section" id="ref-sec-${i}">` +
+      `<div class="ref-cat-head"><h2>${esc(sec.category)}</h2>` +
+      `<span class="n">${sec.cards.length} card${sec.cards.length === 1 ? "" : "s"}</span></div>` +
+      refSectionCards(sec) +
+    `</section>`).join("");
+}
+
+// renderRefTwoPane draws the two-pane layout: a category sidebar (with counts)
+// beside the selected category's cards.
+function renderRefTwoPane(sections) {
+  if (refSelCat >= sections.length) refSelCat = 0;
+  const side = $("#ref-sidebar");
+  side.innerHTML = "";
+  sections.forEach((sec, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", i === refSelCat ? "true" : "false");
+    b.innerHTML = `<span>${esc(sec.category)}</span><span class="n">${sec.cards.length}</span>`;
+    b.addEventListener("click", () => selectRefCat(i));
+    side.appendChild(b);
+  });
+
+  const sec = sections[refSelCat];
+  $("#ref-pane").innerHTML =
+    `<div class="ref-cat-head"><h2>${esc(sec.category)}</h2>` +
+    `<span class="n">${sec.cards.length} card${sec.cards.length === 1 ? "" : "s"}</span></div>` +
+    refSectionCards(sec);
+}
+
+function selectRefCat(i) {
+  refSelCat = i;
+  renderReference();
+}
+
+function setRefLayout(layout) {
+  if (layout !== "flat" && layout !== "two-pane") return;
+  refLayout = layout;
+  renderReference();
+}
+
+function toggleRefLayout() {
+  setRefLayout(refLayout === "flat" ? "two-pane" : "flat");
 }
 
 /* ---------- chrome: header, actions, statusline ---------- */
@@ -719,6 +1027,7 @@ function updateChrome() {
   // header context
   const activityName = state && state.activity === "endless" ? "Endless Mode" : "Deck Run";
   $("#top-context").textContent =
+    screen === "reference" ? "· Reference" :
     screen === "drill" || screen === "done" ? "· " + activityName :
     screen === "setup" ? "· set up your drill" : "";
 
@@ -767,7 +1076,14 @@ function updateStatusline() {
   }
 
   body.dataset.mode = "";
-  if (screen === "done" && state) {
+  if (screen === "reference") {
+    mode.textContent = "REFERENCE";
+    seg.textContent = refLayout === "two-pane" ? "two-pane" : "flat";
+    const sections = (reference && reference.sections) || [];
+    const total = sections.reduce((n, s) => n + s.cards.length, 0);
+    right.innerHTML = `<span><span class="em">${total}</span> card line${total === 1 ? "" : "s"}</span>` +
+      `<span>${sections.length} categor${sections.length === 1 ? "y" : "ies"}</span>`;
+  } else if (screen === "done" && state) {
     mode.textContent = "DONE";
     seg.textContent = "deck run";
     const p = state.progress;
@@ -809,6 +1125,13 @@ const helpBindings = {
     ["?", "toggle this help"],
     ["q / esc", "back to the menu"],
   ],
+  reference: [
+    ["t / tab", "toggle flat / two-pane"],
+    ["j / k", "previous / next category (two-pane)"],
+    ["click a category", "jump to it"],
+    ["?", "toggle this help"],
+    ["q / esc", "back to the menu"],
+  ],
   done: [
     ["enter / space", "new drill"],
     ["?", "toggle this help"],
@@ -827,6 +1150,7 @@ function toggleHelp(open) {
   $("#help-context").textContent = "· " + (
     ctx === "endless" ? "Endless Mode" :
     ctx === "drill" ? "Deck Run" :
+    ctx === "reference" ? "Reference" :
     ctx === "done" ? "run complete" : ctx);
   const rows = $("#help-rows");
   rows.innerHTML = "";
@@ -861,6 +1185,18 @@ document.addEventListener("keydown", (e) => {
       else if (e.key === "n" && canGrade()) advance(false);
       else if (e.key === "q" || e.key === "Escape") backToMenu();
       break;
+    case "reference":
+      if (e.key === "t" || e.key === "Tab") { e.preventDefault(); toggleRefLayout(); }
+      else if (e.key === "q" || e.key === "Escape") { e.preventDefault(); backToMenu(); }
+      else if (refLayout === "two-pane" && (e.key === "j" || e.key === "ArrowDown")) {
+        e.preventDefault();
+        const n = (reference && reference.sections || []).length;
+        if (refSelCat < n - 1) selectRefCat(refSelCat + 1);
+      } else if (refLayout === "two-pane" && (e.key === "k" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        if (refSelCat > 0) selectRefCat(refSelCat - 1);
+      }
+      break;
     case "done":
       if ([" ", "Enter", "q", "Escape"].includes(e.key)) { e.preventDefault(); backToMenu(); }
       break;
@@ -880,6 +1216,11 @@ $("#btn-again").addEventListener("click", backToMenu);
 $("#btn-retry").addEventListener("click", loadSetup);
 $("#help").addEventListener("click", (e) => { if (e.target === e.currentTarget) toggleHelp(false); });
 $("#chips").addEventListener("change", updateCatSummary);
+$("#tog-flat").addEventListener("click", () => setRefLayout("flat"));
+$("#tog-twopane").addEventListener("click", () => setRefLayout("two-pane"));
+for (const r of document.querySelectorAll("input[name=activity]")) {
+  r.addEventListener("change", reflectActivity);
+}
 
 loadSetup();
 </script>

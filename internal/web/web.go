@@ -66,6 +66,7 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /api/setup", s.getSetup)
+	mux.HandleFunc("GET /api/reference", s.getReference)
 	mux.HandleFunc("POST /api/session", s.startSession)
 	mux.HandleFunc("GET /api/session", s.getSession)
 	mux.HandleFunc("POST /api/session/flip", s.flip)
@@ -91,6 +92,7 @@ type categoryJSON struct {
 type lastUsedJSON struct {
 	Activity   core.Activity  `json:"activity"`
 	FirstSide  core.FirstSide `json:"firstSide"`
+	Layout     core.Layout    `json:"layout"`
 	Categories []string       `json:"categories,omitempty"`
 }
 
@@ -131,9 +133,68 @@ func (s *server) getSetup(w http.ResponseWriter, _ *http.Request) {
 		LastUsed: lastUsedJSON{
 			Activity:   lastUsed.Activity,
 			FirstSide:  lastUsed.FirstSide,
+			Layout:     lastUsed.Layout,
 			Categories: lastUsed.ScopeWithin(cats),
 		},
 	})
+}
+
+// referenceCardJSON is one card line of the Reference: the shared card-line
+// rule (keys then description, a mode badge only for informative modes,
+// alternates as secondary text) is applied by the page, so all four fields
+// are sent verbatim.
+type referenceCardJSON struct {
+	Mode        core.Mode `json:"mode"`
+	Description string    `json:"description"`
+	Keys        string    `json:"keys"`
+	Alternates  []string  `json:"alternates,omitempty"`
+}
+
+// referenceSectionJSON is one category section of the Reference: the category
+// and its in-scope cards, in deck order, as grouped by core.Reference.
+type referenceSectionJSON struct {
+	Category string              `json:"category"`
+	Cards    []referenceCardJSON `json:"cards"`
+}
+
+// referenceJSON is the whole scoped, category-grouped Reference: a pure
+// read-only projection of the deck, categories in sorted order. No session or
+// server-side state is involved.
+type referenceJSON struct {
+	DeckPath string                 `json:"deckPath"`
+	Sections []referenceSectionJSON `json:"sections"`
+}
+
+// getReference returns the scoped, category-grouped Reference built by
+// core.Reference — the same function the TUI uses (per ADR-0001 the web layer
+// never groups cards itself). Repeated `cat` query params scope it; omitting
+// them (or selecting every category) returns the whole deck. The endpoint is
+// strictly read-only: no session is touched and nothing is persisted.
+func (s *server) getReference(w http.ResponseWriter, r *http.Request) {
+	d, deckPath, _, err := deck.Load(s.configDir)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	// Like the setup panel, an all-selected scope means "whole deck".
+	scope := r.URL.Query()["cat"]
+	if coversAll(scope, core.Categories(d)) {
+		scope = nil
+	}
+
+	out := referenceJSON{DeckPath: deckPath}
+	for _, sec := range core.Reference(d, scope) {
+		cards := make([]referenceCardJSON, len(sec.Cards))
+		for i, c := range sec.Cards {
+			cards[i] = referenceCardJSON{
+				Mode: c.Mode, Description: c.Description,
+				Keys: c.Keys, Alternates: c.Alternates,
+			}
+		}
+		out.Sections = append(out.Sections, referenceSectionJSON{Category: sec.Category, Cards: cards})
+	}
+	writeJSON(w, out)
 }
 
 // startRequest is the drill the user configured in the setup panel. Empty

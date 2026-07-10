@@ -1,6 +1,9 @@
 package core
 
-import "fmt"
+import (
+	"fmt"
+	"math/rand/v2"
+)
 
 // FirstSide is the drill setting choosing which side a card shows before
 // flipping: description, keys, or random (decided independently per card
@@ -42,4 +45,23 @@ func (s Side) other() Side {
 		return SideDescription
 	}
 	return SideKeys
+}
+
+// resolve decides the concrete Side to present next per this FirstSide
+// setting: fixed to description or keys, or drawn fresh from rng each time
+// it is called when random. Shared by DeckRun and EndlessRun so every card
+// presentation, including re-queues and endless draws, is resolved the same
+// way.
+func (f FirstSide) resolve(rng *rand.Rand) Side {
+	switch f {
+	case FirstSideKeys:
+		return SideKeys
+	case FirstSideRandom:
+		if rng.IntN(2) == 0 {
+			return SideDescription
+		}
+		return SideKeys
+	default:
+		return SideDescription
+	}
 }

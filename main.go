@@ -18,6 +18,8 @@ import (
 func main() {
 	firstFlag := flag.String("first", "description",
 		"first side to present each card on: description, keys, or random")
+	endlessFlag := flag.Bool("endless", false,
+		"run Endless Mode: a random card forever, with repeats, instead of a Deck Run")
 	flag.Parse()
 
 	firstSide, err := core.ParseFirstSide(*firstFlag)
@@ -32,9 +34,16 @@ func main() {
 		os.Exit(1)
 	}
 
-	run := core.NewDeckRun(d, rand.NewPCG(rand.Uint64(), rand.Uint64()), firstSide)
+	src := rand.NewPCG(rand.Uint64(), rand.Uint64())
 
-	program := tea.NewProgram(tui.New(run), tea.WithAltScreen())
+	var model tea.Model
+	if *endlessFlag {
+		model = tui.NewEndless(core.NewEndlessRun(d, src, firstSide))
+	} else {
+		model = tui.New(core.NewDeckRun(d, src, firstSide))
+	}
+
+	program := tea.NewProgram(model, tea.WithAltScreen())
 	if _, err := program.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "vimcards: %v\n", err)
 		os.Exit(1)

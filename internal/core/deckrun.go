@@ -30,26 +30,9 @@ func NewDeckRun(deck Deck, src rand.Source, firstSide FirstSide) *DeckRun {
 	})
 	r := &DeckRun{queue: queue, firstSide: firstSide, rng: rng, total: len(queue)}
 	if len(queue) > 0 {
-		r.currentSide = r.resolveSide()
+		r.currentSide = r.firstSide.resolve(r.rng)
 	}
 	return r
-}
-
-// resolveSide decides the side to present for whichever card is now at the
-// front of the queue. For "random" it draws independently every time it is
-// called, so a re-queued card is not stuck on the side it showed before.
-func (r *DeckRun) resolveSide() Side {
-	switch r.firstSide {
-	case FirstSideKeys:
-		return SideKeys
-	case FirstSideRandom:
-		if r.rng.IntN(2) == 0 {
-			return SideDescription
-		}
-		return SideKeys
-	default:
-		return SideDescription
-	}
 }
 
 // Current returns the card being drilled, or ok=false when the run is done.
@@ -103,7 +86,7 @@ func (r *DeckRun) Grade(gotIt bool) {
 	}
 	r.flipped = false
 	if !r.Done() {
-		r.currentSide = r.resolveSide()
+		r.currentSide = r.firstSide.resolve(r.rng)
 	}
 }
 

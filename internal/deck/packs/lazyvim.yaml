@@ -1,0 +1,755 @@
+# The lazyvim Pack — LazyVim's default keymaps: the keys that replace an IDE.
+#
+# Authored against LazyVim 16.0.3 (Neovim 0.12) with its default extras:
+# snacks picker, snacks explorer and blink completion. LazyVim's leader is
+# Space, so <leader>ff means Space f f. Keys follow the vim Pack's notation.
+#
+# This Pack sits in the shipped layer: a card with the same mode and keys as
+# a vim card replaces it, so `s`, `H`, `gd` and friends teach what they do on
+# LazyVim. Cards whose stock behaviour LazyVim changes without changing the
+# key (f/t, n/N, visual </>, quote and bracket text objects) are reworded.
+#
+# Not hidden: normal grn, gra, grr and gri. LazyVim maps `gr` with nowait
+# once a language server attaches, but whether the stock gr* keys stay
+# reachable when typed has not been confirmed in a running editor.
+cards:
+  # --- find & search -------------------------------------------------------
+
+  - mode: normal
+    description: Find a file in the project (fuzzy picker rooted at the project root)
+    keys: '<leader><Space>'
+    alternates: ['<leader>ff']
+    categories: [find & search]
+    tier: essential
+
+  - mode: normal
+    description: Grep the whole project (live grep picker)
+    keys: '<leader>/'
+    alternates: ['<leader>sg']
+    categories: [find & search]
+    tier: essential
+
+  - mode: normal
+    description: Pick one of the open buffers
+    keys: '<leader>,'
+    alternates: ['<leader>fb']
+    categories: [find & search, buffers & files]
+    tier: essential
+
+  - mode: normal
+    description: Pick a recently opened file
+    keys: '<leader>fr'
+    categories: [find & search]
+    tier: essential
+
+  - mode: normal
+    description: Search all keymaps by description (find the key you forgot)
+    keys: '<leader>sk'
+    categories: [find & search]
+    tier: essential
+
+  - mode: normal
+    description: Show the keymaps local to this buffer (which-key popup)
+    keys: '<leader>?'
+    categories: [find & search]
+    tier: essential
+
+  - mode: normal
+    description: Grep the project for the word under the cursor (or the visual selection)
+    keys: '<leader>sw'
+    categories: [find & search]
+    tier: useful
+
+  - mode: normal
+    description: Fuzzy-search the lines of the current buffer
+    keys: '<leader>sb'
+    categories: [find & search]
+    tier: useful
+
+  - mode: normal
+    description: Search and replace across the project (grug-far)
+    keys: '<leader>sr'
+    categories: [find & search, search & replace]
+    tier: useful
+
+  - mode: normal
+    description: Find a file in the Neovim config directory
+    keys: '<leader>fc'
+    categories: [find & search]
+    tier: rare
+
+  - mode: insert
+    description: In a picker, move down the results list (<C-k> moves up)
+    keys: '<C-j>'
+    alternates: ['<C-n>', '<Down>']
+    categories: [find & search]
+    tier: essential
+
+  - mode: insert
+    description: In a picker, open the selected item in a vertical split
+    keys: '<C-v>'
+    categories: [find & search, windows/panes]
+    tier: useful
+
+  - mode: insert
+    description: In a picker, send the selected items (or all results) to the quickfix list
+    keys: '<C-q>'
+    categories: [find & search]
+    tier: useful
+
+  - mode: insert
+    description: In a grep picker, switch between live grep and fuzzy-filtering the results
+    keys: '<C-g>'
+    categories: [find & search]
+    tier: rare
+
+  - mode: insert
+    description: In a picker, switch between the project root and the current directory
+    keys: '<A-c>'
+    categories: [find & search]
+    tier: rare
+
+  # --- explorer ------------------------------------------------------------
+
+  - mode: normal
+    description: Toggle the file explorer sidebar (rooted at the project root)
+    keys: '<leader>e'
+    alternates: ['<leader>fe']
+    categories: [explorer]
+    tier: essential
+
+  - mode: normal
+    description: In the explorer or a picker list, open the selected file (in the explorer, expand or collapse a directory)
+    keys: '<CR>'
+    alternates: ['l']
+    categories: [explorer, find & search]
+    tier: essential
+
+  - mode: normal
+    description: In the explorer, go up to the parent directory
+    keys: '<BS>'
+    categories: [explorer]
+    tier: useful
+
+  - mode: normal
+    description: Toggle the file explorer rooted at the current directory
+    keys: '<leader>E'
+    alternates: ['<leader>fE']
+    categories: [explorer]
+    tier: rare
+
+  # --- buffers & files -----------------------------------------------------
+
+  - mode: normal
+    description: Switch to the previous buffer (in bufferline order); LazyVim takes H from "top of window"
+    keys: 'H'
+    alternates: ['[b']
+    categories: [buffers & files]
+    tier: essential
+
+  - mode: normal
+    description: Switch to the next buffer (in bufferline order); LazyVim takes L from "bottom of window"
+    keys: 'L'
+    alternates: [']b']
+    categories: [buffers & files]
+    tier: essential
+
+  - mode: normal
+    description: Delete the current buffer, keeping the window layout
+    keys: '<leader>bd'
+    categories: [buffers & files]
+    tier: essential
+
+  - mode: normal
+    description: Save the file
+    keys: '<C-s>'
+    categories: [buffers & files]
+    tier: essential
+
+  - mode: insert
+    description: Save the file and leave insert mode (LazyVim takes <C-s> from signature help)
+    keys: '<C-s>'
+    categories: [insert mode, buffers & files]
+    tier: essential
+
+  - mode: normal
+    description: Switch to the alternate (previously edited) buffer
+    keys: '<leader>bb'
+    alternates: ['<leader>`']
+    categories: [buffers & files]
+    tier: useful
+
+  - mode: normal
+    description: Pin or unpin the current buffer in the bufferline
+    keys: '<leader>bp'
+    categories: [buffers & files]
+    tier: rare
+
+  # --- windows/panes -------------------------------------------------------
+
+  - mode: normal
+    description: Move to the window on the left
+    keys: '<C-h>'
+    alternates: ['<C-w>h']
+    categories: [windows/panes]
+    tier: essential
+
+  - mode: normal
+    description: Move to the window below
+    keys: '<C-j>'
+    alternates: ['<C-w>j']
+    categories: [windows/panes]
+    tier: essential
+
+  - mode: normal
+    description: Move to the window above
+    keys: '<C-k>'
+    alternates: ['<C-w>k']
+    categories: [windows/panes]
+    tier: essential
+
+  - mode: normal
+    description: Move to the window on the right; LazyVim takes <C-l> from "clear highlighting and redraw"
+    keys: '<C-l>'
+    alternates: ['<C-w>l']
+    categories: [windows/panes]
+    tier: essential
+
+  - mode: normal
+    description: Split the window horizontally (new window below)
+    keys: '<leader>-'
+    alternates: ['<C-w>s']
+    categories: [windows/panes]
+    tier: essential
+
+  - mode: normal
+    description: Split the window vertically (new window to the right)
+    keys: '<leader>|'
+    alternates: ['<C-w>v']
+    categories: [windows/panes]
+    tier: essential
+
+  - mode: normal
+    description: Close the current window
+    keys: '<leader>wd'
+    alternates: ['<C-w>c']
+    categories: [windows/panes]
+    tier: useful
+
+  - mode: normal
+    description: Toggle zoom (maximise the current window)
+    keys: '<leader>wm'
+    alternates: ['<leader>uZ']
+    categories: [windows/panes]
+    tier: useful
+
+  - mode: normal
+    description: Open a new tab
+    keys: '<leader><Tab><Tab>'
+    categories: [tabs]
+    tier: rare
+
+  # --- lsp & code ----------------------------------------------------------
+
+  - mode: normal
+    description: Go to the definition of the symbol under the cursor (LSP picker; jumps straight there when there is one)
+    keys: 'gd'
+    categories: [lsp & code]
+    tier: essential
+
+  - mode: normal
+    description: List the references to the symbol under the cursor (LSP picker)
+    keys: 'gr'
+    categories: [lsp & code]
+    tier: essential
+
+  - mode: normal
+    description: Go to the implementation of the symbol under the cursor
+    keys: 'gI'
+    categories: [lsp & code]
+    tier: essential
+
+  - mode: normal
+    description: Rename the symbol under the cursor across the project
+    keys: '<leader>cr'
+    categories: [lsp & code]
+    tier: essential
+
+  - mode: normal
+    description: Show the code actions available at the cursor (or for the visual selection)
+    keys: '<leader>ca'
+    categories: [lsp & code]
+    tier: essential
+
+  - mode: normal
+    description: Format the buffer (or the visual selection)
+    keys: '<leader>cf'
+    categories: [lsp & code]
+    tier: essential
+
+  - mode: normal
+    description: Go to the type definition of the symbol under the cursor
+    keys: 'gy'
+    categories: [lsp & code]
+    tier: useful
+
+  - mode: insert
+    description: Show signature help for the function argument being typed (stock <C-s> is save on LazyVim)
+    keys: '<C-k>'
+    categories: [lsp & code, insert mode]
+    tier: useful
+
+  - mode: normal
+    description: Jump to a symbol in this buffer (LSP symbols picker)
+    keys: '<leader>ss'
+    categories: [lsp & code, find & search]
+    tier: useful
+
+  - mode: normal
+    description: Run a source action (whole-file code actions)
+    keys: '<leader>cA'
+    categories: [lsp & code]
+    tier: rare
+
+  - mode: normal
+    description: Open Mason, the installer for language servers and tools
+    keys: '<leader>cm'
+    categories: [lsp & code]
+    tier: rare
+
+  # --- diagnostics ---------------------------------------------------------
+
+  - mode: normal
+    description: Show the diagnostics for the current line in a float
+    keys: '<leader>cd'
+    categories: [diagnostics]
+    tier: essential
+
+  - mode: normal
+    description: Jump to the next error
+    keys: ']e'
+    categories: [diagnostics]
+    tier: essential
+
+  - mode: normal
+    description: Toggle the project diagnostics list (Trouble)
+    keys: '<leader>xx'
+    categories: [diagnostics]
+    tier: essential
+
+  - mode: normal
+    description: Jump to the previous error
+    keys: '[e'
+    categories: [diagnostics]
+    tier: useful
+
+  # --- git -----------------------------------------------------------------
+
+  - mode: normal
+    description: Open lazygit at the project root
+    keys: '<leader>gg'
+    categories: [git]
+    tier: essential
+
+  - mode: normal
+    description: Jump to the next changed hunk
+    keys: ']h'
+    categories: [git]
+    tier: essential
+
+  - mode: normal
+    description: Jump to the previous changed hunk
+    keys: '[h'
+    categories: [git]
+    tier: essential
+
+  - mode: normal
+    description: Stage the hunk under the cursor (or the selected lines)
+    keys: '<leader>ghs'
+    categories: [git]
+    tier: essential
+
+  - mode: normal
+    description: Reset the hunk under the cursor, discarding its changes
+    keys: '<leader>ghr'
+    categories: [git]
+    tier: essential
+
+  - mode: normal
+    description: Preview the hunk under the cursor inline
+    keys: '<leader>ghp'
+    categories: [git]
+    tier: essential
+
+  - mode: normal
+    description: Pick a changed file from git status
+    keys: '<leader>gs'
+    categories: [git]
+    tier: useful
+
+  - mode: normal
+    description: Open the current file and line on the git host (GitHub etc.) in the browser
+    keys: '<leader>gB'
+    categories: [git]
+    tier: rare
+
+  - mode: operator-pending
+    description: Target the git hunk under the cursor (e.g. dih, vih)
+    keys: 'ih'
+    categories: [git, text objects]
+    tier: useful
+
+  # --- motions -------------------------------------------------------------
+
+  - mode: normal
+    description: Flash jump - type a character or two, then the label shown at the target to jump anywhere on screen
+    keys: 's'
+    categories: [motions]
+    tier: essential
+
+  - mode: normal
+    description: Flash treesitter - label the syntax nodes around the cursor and pick one to select it
+    keys: 'S'
+    categories: [motions, visual mode]
+    tier: useful
+
+  - mode: normal
+    description: Delete the character under the cursor and enter insert mode (stock s is flash on LazyVim)
+    keys: 'cl'
+    categories: [editing, insert mode]
+    tier: useful
+
+  - mode: normal
+    description: Delete the whole line and enter insert mode on it (stock S is flash treesitter on LazyVim)
+    keys: 'cc'
+    categories: [editing, insert mode]
+    tier: useful
+
+  - mode: operator-pending
+    description: Remote flash - apply the operator at a flash-picked spot and come back (e.g. yr then the target)
+    keys: 'r'
+    categories: [motions, operators & counts]
+    tier: useful
+
+  - mode: command
+    description: In a / or ? search, toggle flash labels on the matches
+    keys: '<C-s>'
+    categories: [motions, search & replace]
+    tier: rare
+
+  - mode: normal
+    description: Jump forward to the next occurrence of a character, across lines on screen; press f again to go to the next one
+    keys: 'f{char}'
+    categories: [motions]
+    tier: essential
+
+  - mode: normal
+    description: Jump backwards to the previous occurrence of a character, across lines on screen; press F again to go further
+    keys: 'F{char}'
+    categories: [motions]
+    tier: useful
+
+  - mode: normal
+    description: Jump forward to just before the next occurrence of a character, across lines on screen
+    keys: 't{char}'
+    categories: [motions]
+    tier: useful
+
+  - mode: normal
+    description: Jump backwards to just after the previous occurrence of a character, across lines on screen
+    keys: 'T{char}'
+    categories: [motions]
+    tier: useful
+
+  - mode: normal
+    description: Repeat the last f/t/F/T jump in the same direction (also across lines)
+    keys: ';'
+    categories: [motions]
+    tier: useful
+
+  - mode: normal
+    description: Repeat the last f/t/F/T jump in the opposite direction (also across lines)
+    keys: ','
+    categories: [motions]
+    tier: useful
+
+  - mode: normal
+    description: Jump to the next match of the last search, always forward even after a ? search
+    keys: 'n'
+    categories: [search & replace]
+    tier: essential
+
+  - mode: normal
+    description: Jump to the previous match of the last search, always backward even after a ? search
+    keys: 'N'
+    categories: [search & replace]
+    tier: essential
+
+  - mode: visual
+    description: Indent the selected lines one level and keep them selected
+    keys: '>'
+    categories: [visual mode, indent & format]
+    tier: essential
+
+  - mode: visual
+    description: Unindent the selected lines one level and keep them selected
+    keys: '<'
+    categories: [visual mode, indent & format]
+    tier: useful
+
+  - mode: visual
+    description: Extend the selection to the top line of the window (normal-mode H is previous buffer on LazyVim)
+    keys: 'H'
+    categories: [visual mode, motions]
+    tier: rare
+
+  - mode: visual
+    description: Extend the selection to the bottom line of the window (normal-mode L is next buffer on LazyVim)
+    keys: 'L'
+    categories: [visual mode, motions]
+    tier: rare
+
+  - mode: normal
+    description: Jump to the start of the next function
+    keys: ']f'
+    categories: [motions]
+    tier: essential
+
+  - mode: normal
+    description: Jump to the start of the previous function
+    keys: '[f'
+    categories: [motions]
+    tier: essential
+
+  # --- text objects --------------------------------------------------------
+
+  - mode: operator-pending
+    description: Target the function body (inside function)
+    keys: 'if'
+    categories: [text objects]
+    tier: essential
+
+  - mode: operator-pending
+    description: Target the whole function, signature included
+    keys: 'af'
+    categories: [text objects]
+    tier: essential
+
+  - mode: operator-pending
+    description: Target the class body (inside class)
+    keys: 'ic'
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the whole class
+    keys: 'ac'
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target a function argument, without its separator
+    keys: 'ia'
+    categories: [text objects]
+    tier: essential
+
+  - mode: operator-pending
+    description: Target the inside of the nearest bracket pair of any kind - (), [] or {}
+    keys: 'ib'
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the inside of the nearest quotes of any kind - ", ' or `
+    keys: 'iq'
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the entire buffer
+    keys: 'ag'
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the next text object of a kind ahead of the cursor (e.g. cin( changes inside the next parentheses)
+    keys: 'in{char}'
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the text inside the double quotes around the cursor, or the next ones ahead (searches across lines)
+    keys: 'i"'
+    categories: [text objects]
+    tier: essential
+
+  - mode: operator-pending
+    description: Target the double-quoted string around the cursor, or the next one ahead, quotes included
+    keys: 'a"'
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the text inside the single quotes around the cursor, or the next ones ahead (searches across lines)
+    keys: 'i'''
+    categories: [text objects]
+    tier: essential
+
+  - mode: operator-pending
+    description: Target the single-quoted string around the cursor, or the next one ahead, quotes included
+    keys: 'a'''
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the text inside the parentheses around the cursor, or the next pair ahead (i) also takes the inner whitespace)
+    keys: 'i('
+    alternates: ['i)']
+    categories: [text objects]
+    tier: essential
+
+  - mode: operator-pending
+    description: Target the parentheses block around the cursor, or the next one ahead, parentheses included
+    keys: 'a('
+    alternates: ['a)']
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the text inside the curly braces around the cursor, or the next pair ahead
+    keys: 'i{'
+    alternates: ['i}', 'iB']
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the curly-brace block around the cursor, or the next one ahead, braces included
+    keys: 'a{'
+    alternates: ['a}', 'aB']
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the text inside the square brackets around the cursor, or the next pair ahead
+    keys: 'i['
+    alternates: ['i]']
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the square-bracket block around the cursor, or the next one ahead, brackets included
+    keys: 'a['
+    alternates: ['a]']
+    categories: [text objects]
+    tier: rare
+
+  - mode: operator-pending
+    description: Target the text inside the HTML/XML tag pair around the cursor, or the next one ahead
+    keys: 'it'
+    categories: [text objects]
+    tier: useful
+
+  - mode: operator-pending
+    description: Target the HTML/XML tag block around the cursor, or the next one ahead, tags included
+    keys: 'at'
+    categories: [text objects]
+    tier: rare
+
+  # --- insert mode (completion) --------------------------------------------
+
+  - mode: insert
+    description: Accept the selected completion item
+    keys: '<CR>'
+    categories: [insert mode]
+    tier: essential
+
+  - mode: insert
+    description: Close the completion menu without accepting
+    keys: '<C-e>'
+    categories: [insert mode]
+    tier: essential
+
+  - mode: insert
+    description: Open the completion menu, or toggle its documentation
+    keys: '<C-Space>'
+    categories: [insert mode]
+    tier: useful
+
+  - mode: insert
+    description: Jump to the next snippet placeholder (<S-Tab> goes back)
+    keys: '<Tab>'
+    categories: [insert mode]
+    tier: useful
+
+  # --- terminal & sessions -------------------------------------------------
+
+  - mode: normal
+    description: Toggle the terminal (opened at the project root)
+    keys: '<C-/>'
+    alternates: ['<leader>ft']
+    categories: [terminal & sessions]
+    tier: essential
+
+  - mode: terminal
+    description: Hide the terminal and return to the editor
+    keys: '<C-/>'
+    categories: [terminal & sessions]
+    tier: useful
+
+  - mode: terminal
+    description: Leave terminal mode for normal mode (a single <Esc> goes to the program)
+    keys: '<Esc><Esc>'
+    categories: [terminal & sessions]
+    tier: useful
+
+  - mode: normal
+    description: Restore the session saved for the current directory
+    keys: '<leader>qs'
+    categories: [terminal & sessions]
+    tier: essential
+
+  - mode: normal
+    description: Quit Neovim, closing every window
+    keys: '<leader>qq'
+    categories: [terminal & sessions]
+    tier: essential
+
+  - mode: normal
+    description: Stop saving the current session on exit
+    keys: '<leader>qd'
+    categories: [terminal & sessions]
+    tier: rare
+
+  # --- ui toggles ----------------------------------------------------------
+
+  - mode: normal
+    description: Clear search highlighting, update diffs and redraw (stock <C-l> moves to the right window on LazyVim)
+    keys: '<leader>ur'
+    categories: [ui toggles, search & replace]
+    tier: useful
+
+  - mode: normal
+    description: Toggle diagnostics
+    keys: '<leader>ud'
+    categories: [ui toggles, diagnostics]
+    tier: rare
+
+  - mode: normal
+    description: Toggle inlay hints
+    keys: '<leader>uh'
+    categories: [ui toggles, lsp & code]
+    tier: rare
+
+  # --- editing -------------------------------------------------------------
+
+  - mode: normal
+    description: Move the current line down (<A-k> moves it up)
+    keys: '<A-j>'
+    categories: [editing]
+    tier: useful
+
+  - mode: normal
+    description: Add a comment on a new line below
+    keys: 'gco'
+    categories: [editing]
+    tier: useful

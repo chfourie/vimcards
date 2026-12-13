@@ -1,0 +1,157 @@
+package core
+
+import (
+	"math/rand/v2"
+	"slices"
+	"testing"
+)
+
+func TestTodaysKeysListsEveryCardIntroducedTodayInIntroductionOrder(t *testing.T) {
+	deck := testDeck(40)
+	r := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	review(t, r, "k3", "k7")
+
+	want := deckKeys(deck[:testRation])
+	if got := deckKeys(r.TodaysKeys()); !slices.Equal(got, want) {
+		t.Errorf("TodaysKeys() = %v, want %v", got, want)
+	}
+}
+
+func TestTodaysKeysIsTheSameOnALaterLaunchThatDay(t *testing.T) {
+	deck := testDeck(40)
+	first := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	for range 5 {
+		first.Flip()
+		first.Grade(true)
+	}
+	_, progress := reviewOn(t, deck, first.Progress(), day1, "k9")
+
+	want := deckKeys(deck[:testRation])
+	if got := deckKeys(TodaysKeys(deck, progress, day1)); !slices.Equal(got, want) {
+		t.Errorf("TodaysKeys on a later launch = %v, want %v", got, want)
+	}
+	rerun := NewDailyReview(deck, progress, day1, testRation, rand.NewPCG(3, 4))
+	if !rerun.Done() {
+		t.Fatalf("a rerun with nothing Due and the Ration spent should be done from the start")
+	}
+	if got := deckKeys(rerun.TodaysKeys()); !slices.Equal(got, want) {
+		t.Errorf("rerun TodaysKeys() = %v, want %v", got, want)
+	}
+}
+
+func TestTodaysKeysLeavesOutCardsIntroducedOnOtherDaysAndCardsNoLongerInTheDeck(t *testing.T) {
+	deck := testDeck(4)
+	progress := Progress{
+		identity("k0"):   {Box: 2, Due: march(3), Introduced: march(1)},
+		identity("k2"):   {Box: 1, Due: march(3), Introduced: march(2)},
+		identity("gone"): {Box: 1, Due: march(3), Introduced: march(2)},
+	}
+
+	got := deckKeys(TodaysKeys(deck, progress, march(2)))
+
+	if want := []string{"k2"}; !slices.Equal(got, want) {
+		t.Errorf("TodaysKeys = %v, want %v", got, want)
+	}
+}
+
+func TestTodaysKeysIsEmptyOnADayWithNoNewCards(t *testing.T) {
+	deck := testDeck(2)
+	_, progress := reviewOn(t, deck, Progress{}, day1)
+
+	if got := TodaysKeys(deck, progress, march(2)); len(got) != 0 {
+		t.Errorf("TodaysKeys = %v, want none", deckKeys(got))
+	}
+}
+
+func TestPullingTheNextRationDealsOneMoreRationOfNewCardsThatCountAsIntroducedToday(t *testing.T) {
+	deck := testDeck(40)
+	r := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	review(t, r)
+
+	r.PullNextRation()
+	dealt := review(t, r, "k20")
+
+	if want := deckKeys(deck[testRation : 2*testRation]); !slices.Equal(keysOf(dealt[:testRation]), want) {
+		t.Errorf("pulled Ration dealt %v, want %v", keysOf(dealt), want)
+	}
+	for _, a := range dealt {
+		if !a.isNew {
+			t.Errorf("pulled card %q should be marked New", a.keys)
+		}
+	}
+	want := deckKeys(deck[:2*testRation])
+	if got := deckKeys(TodaysKeys(deck, r.Progress(), day1)); !slices.Equal(got, want) {
+		t.Errorf("TodaysKeys after pulling = %v, want %v", got, want)
+	}
+	rerun := NewDailyReview(deck, r.Progress(), day1, testRation, rand.NewPCG(3, 4))
+	if !rerun.Done() {
+		t.Errorf("a rerun the same day should introduce nothing more, got %d cards", rerun.Remaining())
+	}
+}
+
+func TestPullingTheNextRationTakesWhatIsLeftWhenFewerNewCardsRemain(t *testing.T) {
+	deck := testDeck(20)
+	r := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	review(t, r)
+
+	r.PullNextRation()
+
+	if got := keysOf(review(t, r)); !slices.Equal(got, deckKeys(deck[testRation:])) {
+		t.Errorf("pulled Ration dealt %v, want the remaining %v", got, deckKeys(deck[testRation:]))
+	}
+}
+
+func TestPullingTheNextRationIsInertWhileTheReviewIsUnderway(t *testing.T) {
+	r := NewDailyReview(testDeck(40), Progress{}, day1, testRation, rand.NewPCG(1, 2))
+
+	r.PullNextRation()
+
+	if got := r.Remaining(); got != testRation {
+		t.Errorf("Remaining() = %d after pulling mid-review, want %d", got, testRation)
+	}
+}
+
+func TestCaughtUpWhenNothingIsDueAndNoNewCardsRemainShowingTheNextDueDate(t *testing.T) {
+	deck := testDeck(3)
+	r := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	review(t, r, "k1")
+
+	if !r.CaughtUp() {
+		t.Fatal("CaughtUp() = false with nothing Due and every card introduced")
+	}
+	if next, ok := r.NextDue(); !ok || next != march(2) {
+		t.Errorf("NextDue() = %v, %v, want %v (the missed card)", next, ok, march(2))
+	}
+}
+
+func TestNotCaughtUpWhileNewCardsRemainOrCardsAreStillDue(t *testing.T) {
+	deck := testDeck(20)
+	r := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	if r.CaughtUp() {
+		t.Error("CaughtUp() = true while the review is underway")
+	}
+	review(t, r)
+	if r.CaughtUp() {
+		t.Error("CaughtUp() = true with New cards left in the Deck")
+	}
+
+	r.PullNextRation()
+	review(t, r)
+	if !r.CaughtUp() {
+		t.Error("CaughtUp() = false after the last New cards were pulled and reviewed")
+	}
+}
+
+func TestCaughtUpOnALaterDayWhenEverythingIsReviewedAndNothingIsDue(t *testing.T) {
+	deck := testDeck(2)
+	_, progress := reviewOn(t, deck, Progress{}, day1)
+
+	r := NewDailyReview(deck, progress, march(2), testRation, rand.NewPCG(1, 2))
+
+	if !r.Done() || !r.CaughtUp() {
+		t.Fatalf("Done() = %v, CaughtUp() = %v, want both true", r.Done(), r.CaughtUp())
+	}
+	if next, ok := r.NextDue(); !ok || next != march(3) {
+		t.Errorf("NextDue() = %v, %v, want %v", next, ok, march(3))
+	}
+}

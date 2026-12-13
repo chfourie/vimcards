@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
+	"github.com/chfourie/vimcards/internal/deck"
 )
 
 func sampleMenu(activity core.Activity) SetupModel {
@@ -54,10 +55,46 @@ type outcome struct {
 	cmd    tea.Cmd
 }
 
-func press(screen Screen, k string) outcome {
-	next, cmd := screen.Update(key(k))
+func press(screen Screen, k string) outcome { return pressed(screen, key(k)) }
+
+func pressed(screen Screen, msg tea.KeyPressMsg) outcome {
+	next, cmd := screen.Update(msg)
 	return outcome{next, cmd}
 }
+
+// chord is a key press as a terminal with the kitty keyboard protocol
+// reports it.
+type chord struct {
+	name  string
+	press tea.KeyPressMsg
+}
+
+// The chords a classic terminal reports as esc, enter, space and tab, which
+// the controls keep taking as those keys.
+var (
+	escChords = []chord{
+		{"esc", key("esc")},
+		{"ctrl+[", key("ctrl+[")},
+		{"shift+esc", tea.KeyPressMsg{Code: tea.KeyEscape, Mod: tea.ModShift}},
+	}
+	enterChords = []chord{
+		{"enter", key("enter")},
+		{"ctrl+m", key("ctrl+m")},
+		{"shift+enter", tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift}},
+		{"ctrl+enter", tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModCtrl}},
+		{"ctrl+shift+m", tea.KeyPressMsg{Code: 'm', Mod: tea.ModCtrl | tea.ModShift}},
+		{"keypad enter", tea.KeyPressMsg{Code: tea.KeyKpEnter}},
+	}
+	spaceChords = []chord{
+		{"space", key(" ")},
+		{"shift+space", tea.KeyPressMsg{Code: tea.KeySpace, Mod: tea.ModShift, Text: " "}},
+	}
+	tabChords = []chord{
+		{"tab", key("tab")},
+		{"ctrl+i", ctrlI},
+		{"ctrl+shift+i", tea.KeyPressMsg{Code: 'i', Mod: tea.ModCtrl | tea.ModShift}},
+	}
+)
 
 func (o outcome) quits() bool { return o.cmd != nil && o.cmd() == tea.Quit() }
 
@@ -87,7 +124,7 @@ func (o outcome) showsHelp() bool {
 }
 
 func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
-	menu := func(activity core.Activity) Screen { return sampleMenu(activity) }
+	menu := menuOf
 	todaysKeys := func(parent Screen) Screen {
 		m, _ := todaysKeysScreen(t, parent)
 		return m
@@ -100,7 +137,6 @@ func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
 	keysFirstRun := New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys, core.AnswerType))
 	directEndless := answered(NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideDescription, core.AnswerType)))
 	keysFirstEndless := NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys, core.AnswerType))
-	helpCloses := func(o outcome) bool { return !o.showsHelp() }
 
 	cases := []struct {
 		name   string
@@ -143,37 +179,51 @@ func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
 		}},
 	}
 	for _, tc := range cases {
-		for _, k := range []string{"esc", "ctrl+["} {
-			if !tc.want(press(tc.screen, k)) {
-				t.Errorf("%s on %s: want it %s", k, tc.name, tc.does)
+		for _, k := range escChords {
+			if !tc.want(pressed(tc.screen, k.press)) {
+				t.Errorf("%s on %s: want it %s", k.name, tc.name, tc.does)
 			}
 		}
 	}
 }
 
-func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
-	menu := func(activity core.Activity) Screen { return sampleMenu(activity) }
-	deckRun := func() Screen { return send(menu(core.ActivityDeckRun), "enter") }
+// controlCase is a screen, built afresh for every key press, and what one of
+// its control keys should do there.
+type controlCase struct {
+	name   string
+	screen func() Screen
+	does   string
+	want   func(outcome) bool
+}
+
+func checkControl(t *testing.T, cases []controlCase, chords []chord) {
+	t.Helper()
+	for _, tc := range cases {
+		for _, k := range chords {
+			if !tc.want(pressed(tc.screen(), k.press)) {
+				t.Errorf("%s on %s: want it %s", k.name, tc.name, tc.does)
+			}
+		}
+	}
+}
+
+func menuOf(activity core.Activity) Screen { return sampleMenu(activity) }
+
+func helpCloses(o outcome) bool { return !o.showsHelp() }
+
+// spaceOrEnterCases are the screens where space and enter do the same.
+func spaceOrEnterCases(t *testing.T) []controlCase {
+	deckRun := func() Screen { return send(menuOf(core.ActivityDeckRun), "enter") }
 	keysFirstRun := func() Screen {
 		return New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys, core.AnswerType))
 	}
-	endless := func() Screen { return send(menu(core.ActivityEndless), "enter") }
+	endless := func() Screen { return send(menuOf(core.ActivityEndless), "enter") }
 	keysFirstEndless := func() Screen {
 		return NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys, core.AnswerType))
 	}
-	helpCloses := func(o outcome) bool { return !o.showsHelp() }
 
-	cases := []struct {
-		name   string
-		screen func() Screen
-		does   string
-		want   func(outcome) bool
-	}{
-		{"the menu", func() Screen { return menu(core.ActivityDeckRun) }, "starts the Deck Run", func(o outcome) bool {
-			_, ok := o.screen.(Model)
-			return ok
-		}},
-		{"the menu's help", func() Screen { return send(menu(core.ActivityDeckRun), "?") }, "closes help", helpCloses},
+	return []controlCase{
+		{"the menu's help", func() Screen { return send(menuOf(core.ActivityDeckRun), "?") }, "closes help", helpCloses},
 		{"a keys-first Deck Run", keysFirstRun, "flips the card", func(o outcome) bool {
 			return o.screen.(Model).run.Flipped()
 		}},
@@ -204,13 +254,9 @@ func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
 		{"a Daily Review's help", func() Screen { return send(answered(dailyReviewCard(nil)), "?") }, "closes help", func(o outcome) bool {
 			return !o.showsHelp() && onAnswerScreen(o.screen.(DailyReviewModel).review)
 		}},
-		{"Today's keys from the menu", func() Screen {
-			m, _ := todaysKeysScreen(t, menu(core.ActivityDailyReview))
-			return m
-		}, "returns to the menu", outcome.showsMenu},
-		{"a Reference search", func() Screen { return send(sampleRef(nil), "/", "d") }, "accepts the search", func(o outcome) bool {
-			m := o.screen.(ReferenceModel)
-			return !m.searching && m.query == "d"
+		{"a paused Typed answer's help", func() Screen { return send(deckRun(), "ctrl+c", "?") }, "closes help", func(o outcome) bool {
+			_, paused := o.screen.(pauseScreen)
+			return paused && !o.showsHelp()
 		}},
 		{"the Reference's help", func() Screen { return send(sampleRef(nil), "?") }, "closes help", helpCloses},
 		{"the Packs screen's help", func() Screen {
@@ -218,12 +264,94 @@ func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
 			return send(m, "?")
 		}, "closes help", helpCloses},
 	}
-	for _, tc := range cases {
-		for _, k := range []string{"enter", "ctrl+m"} {
-			if !tc.want(press(tc.screen(), k)) {
-				t.Errorf("%s on %s: want it %s", k, tc.name, tc.does)
-			}
-		}
+}
+
+func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
+	enterOnly := []controlCase{
+		{"the menu", func() Screen { return menuOf(core.ActivityDeckRun) }, "starts the Deck Run", func(o outcome) bool {
+			_, ok := o.screen.(Model)
+			return ok
+		}},
+		{"a paused Typed answer", func() Screen { return send(menuOf(core.ActivityDeckRun), "enter", "ctrl+c") }, "resumes the card", func(o outcome) bool {
+			m, ok := o.screen.(Model)
+			return ok && onTypingScreen(m.run)
+		}},
+		{"Today's keys from the menu", func() Screen {
+			m, _ := todaysKeysScreen(t, menuOf(core.ActivityDailyReview))
+			return m
+		}, "returns to the menu", outcome.showsMenu},
+		{"a Reference search", func() Screen { return send(sampleRef(nil), "/", "d") }, "accepts the search", func(o outcome) bool {
+			m := o.screen.(ReferenceModel)
+			return !m.searching && m.query == "d"
+		}},
+	}
+
+	checkControl(t, append(spaceOrEnterCases(t), enterOnly...), enterChords)
+}
+
+func TestShiftSpaceIsSpaceOnEveryScreen(t *testing.T) {
+	spaceOnly := []controlCase{
+		{"the menu's Activity row", func() Screen { return menuOf(core.ActivityDeckRun) }, "choose the next Activity", func(o outcome) bool {
+			return o.screen.(SetupModel).activity == core.ActivityEndless
+		}},
+		{"a category of the menu", func() Screen { return send(menuOf(core.ActivityDeckRun), "G") }, "take the category out of Scope", func(o outcome) bool {
+			return len(o.screen.(SetupModel).scope()) == 1
+		}},
+		{"the Packs screen", func() Screen {
+			m, _ := samplePacks(t)
+			return m
+		}, "disable the selected Pack", func(o outcome) bool {
+			m := o.screen.(PacksModel)
+			return m.selected().State == deck.PackDisabled
+		}},
+	}
+
+	checkControl(t, append(spaceOrEnterCases(t), spaceOnly...), spaceChords)
+}
+
+func TestCtrlIIsTabInTheReference(t *testing.T) {
+	checkControl(t, []controlCase{
+		{"the flat Reference", func() Screen { return sampleRef(nil) }, "switch to the two-pane layout", func(o outcome) bool {
+			return o.screen.(ReferenceModel).layout == core.LayoutTwoPane
+		}},
+		{"the two-pane Reference", func() Screen { return send(sampleRef(nil), "tab") }, "switch to the flat layout", func(o outcome) bool {
+			return o.screen.(ReferenceModel).layout == core.LayoutFlat
+		}},
+	}, tabChords)
+}
+
+func TestCtrlShiftWithALetterIsCtrlWithThatLetter(t *testing.T) {
+	ctrlShift := func(letter rune) tea.KeyPressMsg {
+		return tea.KeyPressMsg{Code: letter, Mod: tea.ModCtrl | tea.ModShift}
+	}
+
+	down := pressed(sampleRef(nil), ctrlShift('d')).screen.(ReferenceModel)
+	if want := send(sampleRef(nil), "ctrl+d").(ReferenceModel).offset; want == 0 || down.offset != want {
+		t.Errorf("ctrl+shift+d scrolled the Reference to line %d, want %d as ctrl+d does", down.offset, want)
+	}
+	if up := pressed(down, ctrlShift('u')).screen.(ReferenceModel); up.offset != 0 {
+		t.Errorf("ctrl+shift+u left the Reference at line %d, want the top as ctrl+u does", up.offset)
+	}
+	if !pressed(menuOf(core.ActivityDeckRun), ctrlShift('c')).quits() {
+		t.Error("ctrl+shift+c on the menu: want it to quit as ctrl+c does")
+	}
+}
+
+func TestTheTypingScreenStillTellsApartTheKeysTheControlsTakeAsOne(t *testing.T) {
+	keptApart := []struct {
+		card  string
+		press tea.KeyPressMsg
+		typed string
+	}{
+		{"<Tab>", ctrlI, "<C-i>"},
+		{"<CR>", tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift}, "<S-CR>"},
+		{"<CR>", tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModCtrl}, "<C-CR>"},
+		{"<leader>", tea.KeyPressMsg{Code: tea.KeySpace, Mod: tea.ModShift, Text: " "}, "<S-Space>"},
+		{"dd", tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl | tea.ModShift}, "<C-S-c>"},
+	}
+	for _, tc := range keptApart {
+		answer, _ := typedIn(kittyAnswer, tc.card, tc.press)
+		shows(t, answer, "missed it", "you typed", tc.typed)
 	}
 }
 

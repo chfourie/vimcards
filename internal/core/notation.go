@@ -57,8 +57,8 @@ func (s step) takes(pressed key) bool {
 	return s.key == pressed
 }
 
-// placeholders holds what card notation writes in braces for a part of the
-// combination the user chooses, by the name between the braces.
+// placeholders holds the placeholders a Typed answer fills in, by the name
+// card notation writes in braces. Any other name in braces is open-ended.
 var placeholders = map[string]step{
 	"char":  {fits: typesACharacter},
 	"count": {fits: typesOneFrom('0', '9'), repeats: true},
@@ -112,15 +112,18 @@ func characterTyped(pressed key) (character rune, ok bool) {
 }
 
 // readCombination reads a key combination in card notation as the steps to
-// type, in order. It reports false for a combination it cannot read that
-// way: one with a placeholder it does not know, such as d{motion}, or one
-// naming a key vimcards does not know, such as <Plug>.
+// type, in order. The steps end before the combination's first open-ended
+// placeholder, such as the {motion} of d{motion}: what the user would type
+// from there on is theirs to choose, so the keys before it are the whole
+// answer. It reports false for a combination it cannot read that way: one
+// naming a key vimcards does not know, such as <Plug>, or one with nothing
+// to type before its open-ended part.
 func readCombination(notation string) (steps []step, ok bool) {
 	for rest := notation; rest != ""; {
 		if name, length := readPlaceholder(rest); length > 0 {
-			placeholder, known := placeholders[name]
-			if !known {
-				return nil, false
+			placeholder, typedInFull := placeholders[name]
+			if !typedInFull {
+				break
 			}
 			steps = append(steps, placeholder)
 			rest = rest[length:]

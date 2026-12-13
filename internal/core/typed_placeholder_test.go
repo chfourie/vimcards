@@ -140,3 +140,48 @@ func TestAnAlternateWithAPlaceholderIsAnsweredLikeACanonicalCombination(t *testi
 		typed(OutcomeMissedIt, "r", "<Esc>"),
 	)
 }
+
+func TestACombinationIsGotOnceTheKeysBeforeItsFirstOpenEndedPlaceholderAreTyped(t *testing.T) {
+	checkTypings(t, normal("d{motion}"),
+		typed(OutcomeGotIt, "d"),
+		typed(OutcomeMissedIt, "c"),
+	)
+	checkTypings(t, normal("gu{motion}"),
+		typed(OutcomePending, "g"),
+		typed(OutcomeGotIt, "g", "u"),
+		typed(OutcomeMissedIt, "g", "U"),
+	)
+	checkTypings(t, normal(`"_d{motion}`),
+		typed(OutcomePending, `"`, "_"),
+		typed(OutcomeGotIt, `"`, "_", "d"),
+		typed(OutcomeMissedIt, `"`, "a"),
+	)
+	checkTypings(t, normal("<{motion}"), typed(OutcomeGotIt, "<"))
+	checkTypings(t, normal("<leader>s{pattern}<CR>"),
+		typed(OutcomePending, "<Space>"),
+		typed(OutcomeGotIt, "<Space>", "s"),
+	)
+	checkTypings(t, normal(`"{reg}{count}y{motion}`),
+		typed(OutcomePending, `"`, "a", "3"),
+		typed(OutcomeGotIt, `"`, "a", "3", "y"),
+		typed(OutcomeMissedIt, `"`, "a", "y"),
+	)
+	checkTypings(t, normal("{count}{motion}"),
+		typed(OutcomeGotIt, "3"),
+		typed(OutcomeMissedIt, "w"),
+	)
+}
+
+func TestACardWithNothingToTypeBeforeItsOpenEndedPlaceholderIsSelfGraded(t *testing.T) {
+	for _, keys := range []string{"{motion}", "{cmd}<CR>", "{file}"} {
+		selfGrades(t, typedRun(normal(keys)), "a card that starts with an open-ended placeholder")
+	}
+}
+
+func TestAnAlternateWithNothingToTypeBeforeItsOpenEndedPlaceholderIsNotMatched(t *testing.T) {
+	checkTypings(t, normal("dd", "{motion}d"),
+		typed(OutcomePending, "d"),
+		typed(OutcomeGotIt, "d", "d"),
+		typed(OutcomeMissedIt, "w"),
+	)
+}

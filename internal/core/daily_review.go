@@ -194,9 +194,14 @@ func (r *DailyReview) TodaysKeys() Deck { return TodaysKeys(r.deck, r.progress, 
 
 // PracticeTodaysKeys starts a practice round over Today's keys: a Deck Run,
 // description side first, shuffled with the review's random source. It is
-// ephemeral like any Deck Run, so its grades never touch Progress.
+// ephemeral like any Deck Run, so its grades never touch Progress. It takes
+// Typed answers when the review does.
 func (r *DailyReview) PracticeTodaysKeys() *DeckRun {
-	return NewDeckRun(r.TodaysKeys(), r.rng, FirstSideDescription)
+	run := NewDeckRun(r.TodaysKeys(), r.rng, FirstSideDescription)
+	if r.enabled {
+		run.TakeTypedAnswers()
+	}
+	return run
 }
 
 // CaughtUp reports a finished review with no New cards left in the Deck to

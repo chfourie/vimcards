@@ -30,8 +30,7 @@ type pausableScreen interface {
 // flip of the card. Every core drill that takes Typed answers is one.
 type pausableDrill interface {
 	typedDrill
-	AnswerByFlipping()
-	Flip()
+	FlipInstead()
 	SelfGrades() bool
 }
 
@@ -53,8 +52,7 @@ func (p pauseScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case "enter":
 		return p.paused, nil
 	case "f":
-		p.drill.AnswerByFlipping()
-		p.drill.Flip()
+		p.drill.FlipInstead()
 		return p.paused, nil
 	case "esc":
 		return p.paused.leave()

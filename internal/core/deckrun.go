@@ -16,7 +16,6 @@ type DeckRun struct {
 	firstSide   FirstSide
 	rng         *rand.Rand
 	currentSide Side
-	flipped     bool
 	total       int
 	gotten      int
 	requeued    int
@@ -44,7 +43,6 @@ func NewDeckRun(deck Deck, src rand.Source, firstSide FirstSide, answer Answer) 
 
 // deal presents the card at the head of the queue, resolving its first side.
 func (r *DeckRun) deal() {
-	r.flipped = false
 	if r.Done() {
 		r.showNothing()
 		return
@@ -52,11 +50,6 @@ func (r *DeckRun) deal() {
 	r.currentSide = r.firstSide.resolve(r.rng)
 	r.show(r.queue[0], r.currentSide)
 }
-
-// InTerminal tells the run what the terminal can report of a key press. A
-// run starts out in a classic terminal; a card whose answer has not begun is
-// decided afresh, so it is typed wherever the terminal lets it be.
-func (r *DeckRun) InTerminal(terminal Terminal) { r.inTerminal(terminal, r.flipped) }
 
 // Current returns the card being drilled, or ok=false when the run is done.
 func (r *DeckRun) Current() (card Card, ok bool) {
@@ -73,25 +66,7 @@ func (r *DeckRun) CurrentSide() Side { return r.currentSide }
 // VisibleSide reports the side actually on display right now, accounting
 // for whether the card has been flipped. A Typed answer that has reached its
 // outcome shows the keys side.
-func (r *DeckRun) VisibleSide() Side {
-	if r.flipped || r.answer.Outcome != OutcomePending {
-		return r.currentSide.other()
-	}
-	return r.currentSide
-}
-
-// Flipped reports whether the current card has been flipped to its other
-// side.
-func (r *DeckRun) Flipped() bool { return r.flipped }
-
-// Flip reveals the current card's other side. A card answered by typing is
-// not flipped.
-func (r *DeckRun) Flip() {
-	if r.Done() || r.AnsweredByTyping() {
-		return
-	}
-	r.flipped = true
-}
+func (r *DeckRun) VisibleSide() Side { return r.visible(r.currentSide) }
 
 // TypeKey takes key, one key press in card notation, as the next key of the
 // Typed answer to the current card and reports where the answer stands. Once

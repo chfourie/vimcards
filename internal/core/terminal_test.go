@@ -187,9 +187,9 @@ func TestATypedAnswerAlreadyBegunCarriesOnWhenTheTerminalTurnsOutToHaveTheProtoc
 	}
 }
 
-func TestACardSwitchedToFlippingStaysSoWhenTheTerminalTurnsOutToHaveTheProtocol(t *testing.T) {
+func TestACardFlippedInsteadStaysSoWhenTheTerminalTurnsOutToHaveTheProtocol(t *testing.T) {
 	run := NewDeckRun(Deck{normal("dd")}, rand.NewPCG(1, 2), FirstSideDescription, AnswerType)
-	run.AnswerByFlipping()
+	run.FlipInstead()
 
 	run.InTerminal(TerminalKitty)
 
@@ -300,8 +300,7 @@ func TestTheTerminalDecidesWhichCardsOfADailyReviewAndItsPracticeRoundAreTyped(t
 				}
 				switch {
 				case missed[card.Keys]:
-					r.AnswerByFlipping()
-					r.Flip()
+					r.FlipInstead()
 					r.Grade(true)
 				case r.AnsweredByTyping():
 					typeInto(r, "z")
@@ -329,8 +328,7 @@ func TestTheTerminalDecidesWhichCardsOfADailyReviewAndItsPracticeRoundAreTyped(t
 				t.Fatalf("Answer %s in %v: practice card %q is answered by typing: %v, want %v",
 					tt.answer, tt.terminal, card.Keys, got, want)
 			}
-			practice.AnswerByFlipping()
-			practice.Flip()
+			practice.FlipInstead()
 			practice.Grade(true)
 		}
 		if want := len(deck) - 3; practised != want {
@@ -424,8 +422,7 @@ func TestTheCountOfCardsThatFlipIsTheNumberADrillFlips(t *testing.T) {
 			if !run.AnsweredByTyping() {
 				flipped++
 			}
-			run.AnswerByFlipping()
-			run.Flip()
+			run.FlipInstead()
 			run.Grade(true)
 		}
 		if got := CardsThatFlip(deck, AnswerType, FirstSideDescription, terminal); got != flipped {

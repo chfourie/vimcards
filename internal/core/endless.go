@@ -18,7 +18,6 @@ type EndlessRun struct {
 	rng         *rand.Rand
 	index       int
 	currentSide Side
-	flipped     bool
 }
 
 // NewEndlessRun starts an Endless Mode drill over deck, drawing cards with
@@ -46,14 +45,8 @@ func (r *EndlessRun) deal() {
 	}
 	r.index = next
 	r.currentSide = r.firstSide.resolve(r.rng)
-	r.flipped = false
 	r.show(r.Current(), r.currentSide)
 }
-
-// InTerminal tells the run what the terminal can report of a key press. A
-// run starts out in a classic terminal; a card whose answer has not begun is
-// decided afresh, so it is typed wherever the terminal lets it be.
-func (r *EndlessRun) InTerminal(terminal Terminal) { r.inTerminal(terminal, r.flipped) }
 
 // Current returns the card currently being drilled.
 func (r *EndlessRun) Current() Card { return r.deck[r.index] }
@@ -65,24 +58,7 @@ func (r *EndlessRun) CurrentSide() Side { return r.currentSide }
 // VisibleSide reports the side actually on display right now, accounting
 // for whether the card has been flipped. A Typed answer that has reached its
 // outcome shows the keys side.
-func (r *EndlessRun) VisibleSide() Side {
-	if r.flipped || r.answer.Outcome != OutcomePending {
-		return r.currentSide.other()
-	}
-	return r.currentSide
-}
-
-// Flipped reports whether the current card has been flipped to its other
-// side.
-func (r *EndlessRun) Flipped() bool { return r.flipped }
-
-// Flip reveals the current card's other side. A card answered by typing is
-// not flipped.
-func (r *EndlessRun) Flip() {
-	if !r.AnsweredByTyping() {
-		r.flipped = true
-	}
-}
+func (r *EndlessRun) VisibleSide() Side { return r.visible(r.currentSide) }
 
 // TypeKey takes key, one key press in card notation, as the next key of the
 // Typed answer to the current card and reports where the answer stands. Once

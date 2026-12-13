@@ -18,7 +18,6 @@ type DailyReview struct {
 	queue    []Card
 	isNew    map[Identity]bool
 	answered map[Identity]bool
-	flipped  bool
 	requeued int
 	progress Progress
 	today    Date
@@ -52,18 +51,12 @@ func NewDailyReview(deck Deck, progress Progress, today Date, ration int, answer
 
 // deal presents the card at the head of the queue, description side first.
 func (r *DailyReview) deal() {
-	r.flipped = false
 	if r.Done() {
 		r.showNothing()
 		return
 	}
 	r.show(r.queue[0], SideDescription)
 }
-
-// InTerminal tells the review what the terminal can report of a key press. A
-// review starts out in a classic terminal; a card whose answer has not begun
-// is decided afresh, so it is typed wherever the terminal lets it be.
-func (r *DailyReview) InTerminal(terminal Terminal) { r.inTerminal(terminal, r.flipped) }
 
 // PullNextRation adds one Ration's worth of New cards to a finished review,
 // in introduction order. They count as introduced today once graded.
@@ -108,21 +101,7 @@ func (r *DailyReview) CurrentIsNew() bool {
 	return ok && r.isNew[card.Identity()]
 }
 
-func (r *DailyReview) VisibleSide() Side {
-	if r.flipped || r.answer.Outcome != OutcomePending {
-		return SideKeys
-	}
-	return SideDescription
-}
-
-func (r *DailyReview) Flipped() bool { return r.flipped }
-
-// Flip reveals the keys side. A card answered by typing is not flipped.
-func (r *DailyReview) Flip() {
-	if !r.Done() && !r.AnsweredByTyping() {
-		r.flipped = true
-	}
-}
+func (r *DailyReview) VisibleSide() Side { return r.visible(SideDescription) }
 
 // TypeKey takes key, one key press in card notation, as the next key of the
 // Typed answer to the current card and reports where the answer stands. Once

@@ -31,18 +31,18 @@ type TypedAnswer struct {
 	Outcome Outcome
 }
 
-// typedAnswering is the part of a drill that takes Typed answers. A drill
-// embeds it with its Answer setting, calls show for every card it deals, and
-// applies the Outcome typeKey reports the way it applies the matching
-// Self-grade.
+// typedAnswering is the part of a drill that takes the answer to the card on
+// show, typed or flipped. A drill embeds it with its Answer setting, calls
+// show for every card it deals, and applies the Outcome typeKey reports the
+// way it applies the matching Self-grade.
 type typedAnswering struct {
 	setting  Answer
 	terminal Terminal
-	// shown is the card on show while how it is answered is still open to
-	// be decided afresh.
+	// shown is the card on show, nil once the drill has none left.
 	shown   *showing
 	matcher *matcher
 	answer  TypedAnswer
+	flipped bool
 }
 
 // showing is a card as it was dealt.
@@ -54,30 +54,63 @@ type showing struct {
 // show starts the answer to a card dealt on side, by typing or by flipping
 // as the Answer setting and the terminal decide.
 func (t *typedAnswering) show(card Card, side Side) {
-	t.showNothing()
 	t.shown = &showing{card: card, side: side}
 	t.matcher = t.setting.matcherFor(card, side, t.terminal)
+	t.answer, t.flipped = TypedAnswer{}, false
 }
 
-// showNothing ends the answer to the last card of a drill that has no card
-// left to show.
+// showNothing is for a drill that has no card left to show.
 func (t *typedAnswering) showNothing() {
-	t.shown, t.matcher, t.answer = nil, nil, TypedAnswer{}
+	t.shown, t.matcher, t.answer, t.flipped = nil, nil, TypedAnswer{}, false
 }
 
-// inTerminal takes terminal as the terminal the drill's keys arrive from. A
-// terminal is only known to have the kitty keyboard protocol once it says
-// so, which is after the first card is dealt, so the card on show is decided
-// afresh unless its answer has begun: flipped, a key typed, or switched to
-// flipping.
-func (t *typedAnswering) inTerminal(terminal Terminal, flipped bool) {
+// InTerminal tells the drill what the terminal can report of a key press. A
+// drill starts out in a classic terminal, and a terminal is only known to
+// have the kitty keyboard protocol once it says so, which is after the first
+// card is dealt. So the card on show is decided afresh, and typed wherever
+// the terminal lets it be, unless its answer has begun: flipped, or a key
+// typed.
+func (t *typedAnswering) InTerminal(terminal Terminal) {
 	if terminal == t.terminal {
 		return
 	}
 	t.terminal = terminal
-	if t.shown != nil && !flipped && len(t.answer.Typed) == 0 {
+	if t.shown != nil && !t.flipped && len(t.answer.Typed) == 0 {
 		t.show(t.shown.card, t.shown.side)
 	}
+}
+
+// Flipped reports whether the current card has been flipped to its other
+// side.
+func (t *typedAnswering) Flipped() bool { return t.flipped }
+
+// Flip reveals the current card's other side. A card answered by typing is
+// not flipped.
+func (t *typedAnswering) Flip() {
+	if t.shown != nil && !t.AnsweredByTyping() {
+		t.flipped = true
+	}
+}
+
+// FlipInstead gives up the pending Typed answer for a flip of the card: the
+// keys typed so far are dropped ungraded, the card shows its other side, and
+// it is Self-graded where the drill grades. It is the way out for a card
+// whose keys never reach vimcards. The card is answered by typing again the
+// next time it is dealt. A Typed answer that has reached its outcome stands.
+func (t *typedAnswering) FlipInstead() {
+	if t.answer.Outcome == OutcomePending {
+		t.matcher, t.answer = nil, TypedAnswer{}
+		t.Flip()
+	}
+}
+
+// visible is the side on show of a card dealt on side: its other side once
+// it is flipped or its Typed answer has reached its outcome.
+func (t *typedAnswering) visible(dealt Side) Side {
+	if t.flipped || t.answer.Outcome != OutcomePending {
+		return dealt.other()
+	}
+	return dealt
 }
 
 // AnsweredByTyping reports whether the current card takes a Typed answer;

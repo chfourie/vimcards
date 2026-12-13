@@ -103,24 +103,25 @@ func (r *DailyReview) CurrentIsNew() bool {
 
 func (r *DailyReview) VisibleSide() Side { return r.visible(SideDescription) }
 
-// TypeKey takes key, one key press in card notation, as the next key of the
-// Typed answer to the current card and reports where the answer stands. Once
-// it is got or missed it has updated Progress the way the matching self-grade
-// does, and the card shows its keys side until Next.
+// TypeKey takes key as the next key of the Typed answer to the current card.
+// Once the answer is got or missed it has updated Progress the way the
+// matching self-grade does, there and then, so nothing is lost should the
+// user quit before moving on.
 func (r *DailyReview) TypeKey(key string) Outcome {
-	outcome := r.typeKey(key)
-	if outcome != OutcomePending {
-		r.recordFirstAnswerOfTheDay(r.queue[0].Identity(), outcome == OutcomeGotIt)
+	outcome := r.typedAnswering.TypeKey(key)
+	if gotIt, ok := r.decided(); ok {
+		r.recordFirstAnswerOfTheDay(r.queue[0].Identity(), gotIt)
 	}
 	return outcome
 }
 
-// Next moves on from a Typed answer that has reached its outcome.
+// Next moves on from a Typed answer that has reached its outcome, re-queuing
+// the card after a miss. A card that is flipped waits for its self-grade
+// instead.
 func (r *DailyReview) Next() {
-	if r.answer.Outcome == OutcomePending {
-		return
+	if gotIt, ok := r.decided(); ok {
+		r.retireOrRequeue(gotIt)
 	}
-	r.retireOrRequeue(r.answer.Outcome == OutcomeGotIt)
 }
 
 // Grade self-grades the flipped card, reporting whether it took effect: it

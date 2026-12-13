@@ -159,7 +159,7 @@ func TestScopeWorksWithEndlessRun(t *testing.T) {
 			t.Fatalf("Endless Run dealt out-of-scope card %q", run.Current().Keys)
 		}
 		run.Flip()
-		run.Advance()
+		run.Next()
 	}
 }
 

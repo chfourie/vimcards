@@ -109,7 +109,7 @@ func TestTheAnswerSettingAndFirstSideDecideWhichEndlessModeCardsAreTyped(t *test
 			} else {
 				run.Flip()
 			}
-			run.Advance()
+			run.Next()
 		}
 		dealt.assertBoth(t, tt.firstSide)
 	}

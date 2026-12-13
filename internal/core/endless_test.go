@@ -29,7 +29,7 @@ func drawEndless(t *testing.T, run *EndlessRun, n int) (cards []Card, sides []Si
 			t.Fatalf("VisibleSide() after Flip() = %v, want %v", run.VisibleSide(), want)
 		}
 
-		run.Advance()
+		run.Next()
 	}
 	return cards, sides
 }

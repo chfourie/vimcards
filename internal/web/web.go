@@ -318,7 +318,7 @@ func (s *server) advance(w http.ResponseWriter, r *http.Request) {
 		}
 		s.deckRun.Grade(*req.GotIt)
 	case s.endless != nil:
-		s.endless.Advance()
+		s.endless.Next()
 	default:
 		writeError(w, http.StatusNotFound, fmt.Errorf("no drill session started"))
 		return

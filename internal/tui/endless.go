@@ -54,7 +54,7 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			m.showHelp = true
 		case "space", "enter":
 			if m.run.Flipped() || m.run.ShowsOutcome() {
-				m.run.Advance()
+				m.run.Next()
 			} else {
 				m.run.Flip()
 			}

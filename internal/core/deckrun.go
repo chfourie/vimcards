@@ -68,21 +68,12 @@ func (r *DeckRun) CurrentSide() Side { return r.currentSide }
 // outcome shows the keys side.
 func (r *DeckRun) VisibleSide() Side { return r.visible(r.currentSide) }
 
-// TypeKey takes key, one key press in card notation, as the next key of the
-// Typed answer to the current card and reports where the answer stands. Once
-// it is got or missed the card shows its keys side until Next.
-func (r *DeckRun) TypeKey(key string) Outcome {
-	return r.typeKey(key)
-}
-
 // Next moves on from a Typed answer that has reached its outcome, applying
-// it as the matching self-grade.
+// it as the matching self-grade. A card that is flipped waits for its
+// self-grade instead.
 func (r *DeckRun) Next() {
-	switch r.answer.Outcome {
-	case OutcomeGotIt:
-		r.retireOrRequeue(true)
-	case OutcomeMissedIt:
-		r.retireOrRequeue(false)
+	if gotIt, ok := r.decided(); ok {
+		r.retireOrRequeue(gotIt)
 	}
 }
 

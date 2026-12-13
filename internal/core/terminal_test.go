@@ -274,7 +274,7 @@ func TestTheTerminalDecidesWhichCardsOfEndlessModeAreTyped(t *testing.T) {
 			if !run.AnsweredByTyping() {
 				flipped++
 			}
-			run.Advance()
+			run.Next()
 		}
 		if tt.terminal == TerminalClassic && flipped == 0 {
 			t.Errorf("setup: Answer %s in %v flipped no card", tt.answer, tt.terminal)

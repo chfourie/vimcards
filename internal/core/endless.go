@@ -5,7 +5,7 @@ import "math/rand/v2"
 // EndlessRun is a drill that deals a random card from the deck each time,
 // forever: repeats are allowed, but the identical card is never dealt twice
 // consecutively unless the deck holds only one card. There is no self-grade
-// and no progress; Advance simply deals the next card. Like DeckRun, an
+// and no progress; Next simply deals the next card. Like DeckRun, an
 // EndlessRun is ephemeral: abandoning one loses nothing.
 //
 // A run whose Answer setting is type has the user type the keys of a card
@@ -60,17 +60,10 @@ func (r *EndlessRun) CurrentSide() Side { return r.currentSide }
 // outcome shows the keys side.
 func (r *EndlessRun) VisibleSide() Side { return r.visible(r.currentSide) }
 
-// TypeKey takes key, one key press in card notation, as the next key of the
-// Typed answer to the current card and reports where the answer stands. Once
-// it is got or missed the card shows its keys side until Advance.
-func (r *EndlessRun) TypeKey(key string) Outcome {
-	return r.typeKey(key)
-}
-
-// Advance deals the next random card, never the identical card just shown
+// Next deals the next random card, never the identical card just shown
 // unless the deck holds only one card. There is no grading: Endless Mode has
 // no notion of got-it or missed-it.
-func (r *EndlessRun) Advance() { r.deal() }
+func (r *EndlessRun) Next() { r.deal() }
 
 // SelfGrades reports whether the user Self-grades the cards that are
 // flipped: Endless Mode has no grading.

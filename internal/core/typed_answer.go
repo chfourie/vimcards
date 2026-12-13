@@ -33,8 +33,8 @@ type TypedAnswer struct {
 
 // typedAnswering is the part of a drill that takes the answer to the card on
 // show, typed or flipped. A drill embeds it with its Answer setting, calls
-// show for every card it deals, and applies the Outcome typeKey reports the
-// way it applies the matching Self-grade.
+// show for every card it deals, and applies the outcome of a Typed answer
+// the way it applies the matching Self-grade.
 type typedAnswering struct {
 	setting  Answer
 	terminal Terminal
@@ -105,9 +105,9 @@ func (t *typedAnswering) FlipInstead() {
 }
 
 // visible is the side on show of a card dealt on side: its other side once
-// it is flipped or its Typed answer has reached its outcome.
+// it is turned.
 func (t *typedAnswering) visible(dealt Side) Side {
-	if t.flipped || t.answer.Outcome != OutcomePending {
+	if t.Turned() {
 		return dealt.other()
 	}
 	return dealt
@@ -138,13 +138,24 @@ func (t *typedAnswering) TypedAnswer() TypedAnswer {
 	return TypedAnswer{Typed: slices.Clone(t.answer.Typed), Outcome: t.answer.Outcome}
 }
 
-// typeKey takes key, one key press in card notation, as the next key of the
-// Typed answer. A key typed once the outcome is reached, or on a card that
-// is flipped, changes nothing.
-func (t *typedAnswering) typeKey(key string) Outcome {
-	if t.AnsweredByTyping() && t.answer.Outcome == OutcomePending {
+// TypeKey takes key, one key press in card notation, as the next key of the
+// Typed answer to the current card and reports where the answer stands. Once
+// it is got or missed the card shows its keys side until Next. A key typed
+// once the outcome is reached, or on a card that is flipped, changes nothing.
+func (t *typedAnswering) TypeKey(key string) Outcome {
+	if t.AwaitsKeys() {
 		t.answer.Typed = append(t.answer.Typed, key)
 		t.answer.Outcome = t.matcher.press(key)
 	}
 	return t.answer.Outcome
 }
+
+// decided reports the outcome of the Typed answer to the current card as
+// the Self-grade it stands for, with ok=false while it is pending.
+func (t *typedAnswering) decided() (gotIt, ok bool) {
+	return t.answer.Outcome == OutcomeGotIt, t.ShowsOutcome()
+}
+
+// Turned reports whether the current card has its other side on show: it is
+// flipped, or its Typed answer has reached its outcome.
+func (t *typedAnswering) Turned() bool { return t.flipped || t.ShowsOutcome() }

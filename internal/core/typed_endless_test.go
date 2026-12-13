@@ -29,7 +29,7 @@ func TestInEndlessModeTypingACardsKeysShowsGotItAndTheKeysSideUntilTheNextCard(t
 		t.Fatal("after a Typed answer the drill should show the outcome and the card's keys side until the user moves on")
 	}
 
-	run.Advance()
+	run.Next()
 
 	if run.Current().Keys == card.Keys {
 		t.Fatalf("moving on dealt %q again", card.Keys)
@@ -62,7 +62,7 @@ func TestInEndlessModeAWrongKeyShowsMissedItAndNothingIsGraded(t *testing.T) {
 		if run.Current().Keys != card.Keys || run.VisibleSide() != SideKeys {
 			t.Fatalf("after a miss the drill should show the keys side of %q until the user moves on", card.Keys)
 		}
-		run.Advance()
+		run.Next()
 	}
 
 	for _, card := range testDeck(3) {
@@ -95,7 +95,7 @@ func TestInEndlessModeACardShownKeysSideFirstStillFlips(t *testing.T) {
 
 	for range 20 {
 		flipsInEndlessMode(t, run, "a card shown keys side first")
-		run.Advance()
+		run.Next()
 	}
 }
 
@@ -130,7 +130,7 @@ func TestInEndlessModeWithARandomFirstSideOnlyTheCardsDealtDescriptionFirstAreTy
 			flipped++
 			run.Flip()
 		}
-		run.Advance()
+		run.Next()
 	}
 
 	if typed < 50 || flipped < 50 {

@@ -8,10 +8,9 @@ import (
 )
 
 // typedRun is a description-first Deck Run over cards that takes Typed
-// answers.
+// answers, in a terminal that reports every key.
 func typedRun(cards ...Card) *DeckRun {
-	run := NewDeckRun(Deck(cards), rand.NewPCG(1, 2), FirstSideDescription, AnswerType)
-	return run
+	return typedRunIn(TerminalKitty, cards...)
 }
 
 // typeKeys types keys, each one key press in card notation, as the answer to

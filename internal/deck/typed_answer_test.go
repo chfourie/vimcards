@@ -2,15 +2,21 @@ package deck
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
 
 // typedRunOver is a Deck Run over card alone, description side first, that
-// takes Typed answers.
+// takes Typed answers in a terminal that reports every key.
 func typedRunOver(card core.Card) *core.DeckRun {
+	return typedRunOverIn(core.TerminalKitty, card)
+}
+
+func typedRunOverIn(terminal core.Terminal, card core.Card) *core.DeckRun {
 	run := core.NewDeckRun(core.Deck{card}, rand.NewPCG(1, 2), core.FirstSideDescription, core.AnswerType)
+	run.InTerminal(terminal)
 	return run
 }
 
@@ -23,26 +29,109 @@ func shippedCards(t *testing.T, packName string) []core.Card {
 	return pack.Cards
 }
 
-func TestEveryShippedCardHasACombinationVimcardsCanRead(t *testing.T) {
+// shippedKeys names a combination of a shipped card: the canonical one, or
+// an Alternate of it.
+type shippedKeys struct {
+	pack string
+	mode core.Mode
+	keys string
+}
+
+func TestEveryShippedCardIsTypedInATerminalWithTheKittyKeyboardProtocol(t *testing.T) {
 	for _, packName := range ShippedNames() {
 		for _, card := range shippedCards(t, packName) {
 			if !typedRunOver(card).AnsweredByTyping() {
-				t.Errorf("%s Pack: vimcards cannot read %s %q", packName, card.Mode, card.Keys)
+				t.Errorf("%s Pack: %s %q is flipped in %v", packName, card.Mode, card.Keys, core.TerminalKitty)
 			}
 		}
 	}
 }
 
-func TestEveryShippedAlternateIsACombinationVimcardsCanRead(t *testing.T) {
+func TestTheShippedCardsThatFlipInATerminalWithoutTheKittyKeyboardProtocol(t *testing.T) {
+	want := []shippedKeys{
+		{"vim", core.ModeNormal, "<C-i>"},
+		{"lazyvim", core.ModePicker, "<A-c>"},
+		{"lazyvim", core.ModeNormal, "<C-/>"},
+		{"lazyvim", core.ModeTerminal, "<C-/>"},
+		{"lazyvim", core.ModeNormal, "<A-j>"},
+	}
+
+	var got []shippedKeys
+	for _, packName := range ShippedNames() {
+		for _, card := range shippedCards(t, packName) {
+			if !typedRunOverIn(core.TerminalClassic, card).AnsweredByTyping() {
+				got = append(got, shippedKeys{packName, card.Mode, card.Keys})
+			}
+		}
+	}
+
+	assertSameKeys(t, "cards that flip in "+core.TerminalClassic.String(), got, want)
+}
+
+// alternatesMatchedIn lists the Alternates of the shipped Packs that are a
+// Typed answer to their card in terminal, and those that are not.
+func alternatesMatchedIn(t *testing.T, terminal core.Terminal) (matched, unmatched []shippedKeys) {
+	t.Helper()
 	for _, packName := range ShippedNames() {
 		for _, card := range shippedCards(t, packName) {
 			for _, alternate := range card.Alternates {
 				asCanonical := core.Card{Mode: card.Mode, Description: card.Description, Keys: alternate}
-				if !typedRunOver(asCanonical).AnsweredByTyping() {
-					t.Errorf("%s Pack: vimcards cannot read %q, an Alternate of %s %q", packName, alternate, card.Mode, card.Keys)
+				keys := shippedKeys{packName, card.Mode, alternate}
+				if typedRunOverIn(terminal, asCanonical).AnsweredByTyping() {
+					matched = append(matched, keys)
+				} else {
+					unmatched = append(unmatched, keys)
 				}
 			}
 		}
+	}
+	return matched, unmatched
+}
+
+func TestTheShippedAlternatesThatAreNotMatched(t *testing.T) {
+	pauseKey := shippedKeys{"vim", core.ModeCommand, "<C-c>"}
+
+	_, unmatched := alternatesMatchedIn(t, core.TerminalKitty)
+	assertSameKeys(t, "Alternates not matched in "+core.TerminalKitty.String(), unmatched, []shippedKeys{pauseKey})
+
+	_, unmatched = alternatesMatchedIn(t, core.TerminalClassic)
+	assertSameKeys(t, "Alternates not matched in "+core.TerminalClassic.String(), unmatched,
+		[]shippedKeys{pauseKey, {"lazyvim", core.ModeExplorer, "<A-h>"}})
+}
+
+func TestTheShippedCardListingThePauseKeyAsAnAlternateIsStillTypedWithEsc(t *testing.T) {
+	card, found := cardWith(shippedCards(t, "vim"), core.Identity{Mode: core.ModeCommand, Keys: "<Esc>"})
+	if !found || !slices.Contains(card.Alternates, "<C-c>") {
+		t.Fatalf("the vim Pack should have a command-mode <Esc> card listing <C-c> as an Alternate, got %+v", card)
+	}
+
+	for _, terminal := range []core.Terminal{core.TerminalClassic, core.TerminalKitty} {
+		for _, escape := range []string{"<Esc>", "<C-[>"} {
+			run := typedRunOverIn(terminal, card)
+			if !run.AnsweredByTyping() {
+				t.Fatalf("the card is flipped in %v, want it typed", terminal)
+			}
+			if got := run.TypeKey(escape); got != core.OutcomeGotIt {
+				t.Errorf("typing %s in %v is %v, want got it", escape, terminal, got)
+			}
+		}
+	}
+}
+
+func assertSameKeys(t *testing.T, what string, got, want []shippedKeys) {
+	t.Helper()
+	for _, keys := range got {
+		if !slices.Contains(want, keys) {
+			t.Errorf("%s: unexpected %s Pack %s %q", what, keys.pack, keys.mode, keys.keys)
+		}
+	}
+	for _, keys := range want {
+		if !slices.Contains(got, keys) {
+			t.Errorf("%s: missing %s Pack %s %q", what, keys.pack, keys.mode, keys.keys)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("%s: %d of them, want %d", what, len(got), len(want))
 	}
 }
 

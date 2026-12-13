@@ -53,6 +53,11 @@ func (r *DeckRun) deal() {
 	r.show(r.queue[0], r.currentSide)
 }
 
+// InTerminal tells the run what the terminal can report of a key press. A
+// run starts out in a classic terminal; a card whose answer has not begun is
+// decided afresh, so it is typed wherever the terminal lets it be.
+func (r *DeckRun) InTerminal(terminal Terminal) { r.inTerminal(terminal, r.flipped) }
+
 // Current returns the card being drilled, or ok=false when the run is done.
 func (r *DeckRun) Current() (card Card, ok bool) {
 	if r.Done() {

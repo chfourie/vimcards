@@ -17,9 +17,12 @@ var findFiles = core.Card{
 	Alternates:  []string{"<leader><Space>"},
 }
 
-// typedDeckRun is the Deck Run screen over cards, description side first.
+// typedDeckRun is the Deck Run screen over cards, description side first, in
+// a terminal that reports every key.
 func typedDeckRun(cards ...core.Card) Model {
-	return New(core.NewDeckRun(core.Deck(cards), rand.NewPCG(1, 2), core.FirstSideDescription, core.AnswerType))
+	run := core.NewDeckRun(core.Deck(cards), rand.NewPCG(1, 2), core.FirstSideDescription, core.AnswerType)
+	run.InTerminal(core.TerminalKitty)
+	return New(run)
 }
 
 func shows(t *testing.T, screen Screen, wanted ...string) {

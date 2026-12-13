@@ -27,13 +27,13 @@ func ParseAnswer(s string) (Answer, error) {
 	}
 }
 
-// matcherFor decides how card, dealt on side, is answered: by typing, with
-// the matcher returned, when the setting is type, the description side shows
-// first and the card's keys can be typed; by flipping otherwise. Every drill
-// decides through it.
-func (a Answer) matcherFor(card Card, side Side) (m *matcher, typed bool) {
+// matcherFor decides how card, dealt on side in terminal, is answered: by
+// typing, with the matcher returned, when the setting is type, the
+// description side shows first and the card's keys can be typed in that
+// terminal; by flipping otherwise. Every drill decides through it.
+func (a Answer) matcherFor(card Card, side Side, terminal Terminal) (m *matcher, typed bool) {
 	if a != AnswerType || side != SideDescription {
 		return nil, false
 	}
-	return newMatcher(card)
+	return newMatcher(card, terminal)
 }

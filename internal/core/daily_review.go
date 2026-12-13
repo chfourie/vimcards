@@ -60,6 +60,11 @@ func (r *DailyReview) deal() {
 	r.show(r.queue[0], SideDescription)
 }
 
+// InTerminal tells the review what the terminal can report of a key press. A
+// review starts out in a classic terminal; a card whose answer has not begun
+// is decided afresh, so it is typed wherever the terminal lets it be.
+func (r *DailyReview) InTerminal(terminal Terminal) { r.inTerminal(terminal, r.flipped) }
+
 // PullNextRation adds one Ration's worth of New cards to a finished review,
 // in introduction order. They count as introduced today once graded.
 func (r *DailyReview) PullNextRation() {
@@ -188,9 +193,11 @@ func (r *DailyReview) TodaysKeys() Deck { return TodaysKeys(r.deck, r.progress, 
 // PracticeTodaysKeys starts a practice round over Today's keys: a Deck Run,
 // description side first, shuffled with the review's random source. It is
 // ephemeral like any Deck Run, so its grades never touch Progress. Its cards
-// are answered per the review's Answer setting.
+// are answered per the review's Answer setting, in the review's terminal.
 func (r *DailyReview) PracticeTodaysKeys() *DeckRun {
-	return NewDeckRun(r.TodaysKeys(), r.rng, FirstSideDescription, r.setting)
+	run := NewDeckRun(r.TodaysKeys(), r.rng, FirstSideDescription, r.setting)
+	run.InTerminal(r.terminal)
+	return run
 }
 
 // CaughtUp reports a finished review with no New cards left in the Deck to

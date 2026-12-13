@@ -259,9 +259,9 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	s.deckRun, s.endless = nil, nil
 	if activity == core.ActivityEndless {
-		s.endless = core.NewEndlessRun(scoped, src, first)
+		s.endless = core.NewEndlessRun(scoped, src, first, core.AnswerFlip)
 	} else {
-		s.deckRun = core.NewDeckRun(scoped, src, first)
+		s.deckRun = core.NewDeckRun(scoped, src, first, core.AnswerFlip)
 	}
 	writeJSON(w, s.state())
 }

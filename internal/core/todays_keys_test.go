@@ -30,7 +30,7 @@ func TestTodaysKeysIsTheSameOnALaterLaunchThatDay(t *testing.T) {
 	if got := deckKeys(TodaysKeys(deck, progress, day1)); !slices.Equal(got, want) {
 		t.Errorf("TodaysKeys on a later launch = %v, want %v", got, want)
 	}
-	rerun := NewDailyReview(deck, progress, day1, testRation, rand.NewPCG(3, 4))
+	rerun := NewDailyReview(deck, progress, day1, testRation, AnswerFlip, rand.NewPCG(3, 4))
 	if !rerun.Done() {
 		t.Fatalf("a rerun with nothing Due should be done from the start")
 	}
@@ -83,7 +83,7 @@ func TestPullingTheNextRationDealsOneMoreRationOfNewCardsThatCountAsIntroducedTo
 	if got := deckKeys(TodaysKeys(deck, r.Progress(), day1)); !slices.Equal(got, want) {
 		t.Errorf("TodaysKeys after pulling = %v, want %v", got, want)
 	}
-	rerun := NewDailyReview(deck, r.Progress(), day1, testRation, rand.NewPCG(3, 4))
+	rerun := NewDailyReview(deck, r.Progress(), day1, testRation, AnswerFlip, rand.NewPCG(3, 4))
 	if !rerun.Done() {
 		t.Errorf("a rerun the same day should introduce nothing before a pull, got %d cards", rerun.Remaining())
 	}
@@ -126,7 +126,7 @@ func TestCaughtUpWhenNothingIsDueAndNoNewCardsRemainShowingTheNextDueDate(t *tes
 
 func TestNotCaughtUpWhileNewCardsRemainOrCardsAreStillDue(t *testing.T) {
 	deck := testDeck(20)
-	r := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	r := NewDailyReview(deck, Progress{}, day1, testRation, AnswerFlip, rand.NewPCG(1, 2))
 	if r.CaughtUp() {
 		t.Error("CaughtUp() = true before the first pull with New cards left in the Deck")
 	}
@@ -150,7 +150,7 @@ func TestCaughtUpOnALaterDayWhenEverythingIsReviewedAndNothingIsDue(t *testing.T
 	deck := testDeck(2)
 	_, progress := meetNewCardsOn(t, deck, Progress{}, day1)
 
-	r := NewDailyReview(deck, progress, march(2), testRation, rand.NewPCG(1, 2))
+	r := NewDailyReview(deck, progress, march(2), testRation, AnswerFlip, rand.NewPCG(1, 2))
 
 	if !r.Done() || !r.CaughtUp() {
 		t.Fatalf("Done() = %v, CaughtUp() = %v, want both true", r.Done(), r.CaughtUp())
@@ -165,7 +165,7 @@ func TestTodaysKeysAndThePulledRationFollowTheIntroductionOrderByTierAndPack(t *
 		pack("vim", LayerBase, tieredCards("vr", TierRare, 2), tieredCards("ve", TierEssential, 2)),
 		pack("lazyvim", LayerShipped, tieredCards("le", TierEssential, 2), tieredCards("lu", TierUseful, 2)),
 	)
-	r := NewDailyReview(deck, Progress{}, day1, 4, rand.NewPCG(1, 2))
+	r := NewDailyReview(deck, Progress{}, day1, 4, AnswerFlip, rand.NewPCG(1, 2))
 
 	r.PullNextRation()
 	first := keysOf(review(t, r))
@@ -186,7 +186,7 @@ func TestTodaysKeysAndThePulledRationFollowTheIntroductionOrderByTierAndPack(t *
 
 func TestNextRationSizeIsTheRationOrWhatIsLeftOfTheNewCards(t *testing.T) {
 	deck := testDeck(20)
-	r := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	r := NewDailyReview(deck, Progress{}, day1, testRation, AnswerFlip, rand.NewPCG(1, 2))
 	if got := r.NextRationSize(); got != testRation {
 		t.Errorf("NextRationSize() before any pull = %d, want %d", got, testRation)
 	}

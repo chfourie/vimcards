@@ -68,7 +68,7 @@ func TestGaugeMatchesWhatTheDailyReviewDealsAndWhatPullsCanBring(t *testing.T) {
 	today := NewDate(2026, time.March, 3)
 
 	gauge := Summarize(deck, progress, today)
-	r := NewDailyReview(deck, progress, today, testRation, rand.NewPCG(1, 2))
+	r := NewDailyReview(deck, progress, today, testRation, AnswerFlip, rand.NewPCG(1, 2))
 	dealt := review(t, r)
 	newPulled := 0
 	for !r.CaughtUp() {

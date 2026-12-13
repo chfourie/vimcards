@@ -10,8 +10,7 @@ import (
 // typedRunOver is a Deck Run over card alone, description side first, that
 // takes Typed answers.
 func typedRunOver(card core.Card) *core.DeckRun {
-	run := core.NewDeckRun(core.Deck{card}, rand.NewPCG(1, 2), core.FirstSideDescription)
-	run.TakeTypedAnswers()
+	run := core.NewDeckRun(core.Deck{card}, rand.NewPCG(1, 2), core.FirstSideDescription, core.AnswerType)
 	return run
 }
 

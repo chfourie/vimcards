@@ -8,8 +8,7 @@ import (
 
 // typedEndless is an Endless Mode drill over deck that takes Typed answers.
 func typedEndless(deck Deck, firstSide FirstSide) *EndlessRun {
-	run := NewEndlessRun(deck, rand.NewPCG(1, 1), firstSide)
-	run.TakeTypedAnswers()
+	run := NewEndlessRun(deck, rand.NewPCG(1, 1), firstSide, AnswerType)
 	return run
 }
 
@@ -106,10 +105,10 @@ func TestInEndlessModeACardWhoseKeysCannotBeTypedStillFlips(t *testing.T) {
 	flipsInEndlessMode(t, typedEndless(Deck{scroll}, FirstSideDescription), "a card naming a key vimcards does not know")
 }
 
-func TestAnEndlessRunThatDoesNotTakeTypedAnswersFlipsEveryCard(t *testing.T) {
-	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideDescription)
+func TestAnEndlessRunWhoseAnswerSettingIsFlipFlipsEveryCard(t *testing.T) {
+	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideDescription, AnswerFlip)
 
-	flipsInEndlessMode(t, run, "a run that does not take Typed answers")
+	flipsInEndlessMode(t, run, "a run whose Answer setting is flip")
 }
 
 func TestInEndlessModeWithARandomFirstSideOnlyTheCardsDealtDescriptionFirstAreTyped(t *testing.T) {
@@ -146,20 +145,5 @@ func TestInEndlessModeACardAnsweredByTypingCannotBeFlipped(t *testing.T) {
 
 	if run.Flipped() || run.VisibleSide() != SideDescription || !run.AnsweredByTyping() {
 		t.Error("a card answered by typing was flipped")
-	}
-}
-
-func TestACardAlreadyFlippedStaysFlippedWhenTheEndlessRunStartsTakingTypedAnswers(t *testing.T) {
-	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideDescription)
-	run.Flip()
-
-	run.TakeTypedAnswers()
-
-	if run.AnsweredByTyping() || !run.Flipped() {
-		t.Fatal("the card on show was already flipped and should stay that way")
-	}
-	run.Advance()
-	if !run.AnsweredByTyping() {
-		t.Error("the next card should be answered by typing")
 	}
 }

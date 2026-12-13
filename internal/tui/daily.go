@@ -32,23 +32,20 @@ type DailyReviewModel struct {
 	width, height int
 }
 
-// NewDailyReview returns a TUI model driving the given Daily Review. The
-// terminal hears the keys the user presses, so the review takes Typed
-// answers.
+// NewDailyReview returns a TUI model driving the given Daily Review.
 func NewDailyReview(review *core.DailyReview, save func(core.Progress) error) DailyReviewModel {
-	review.TakeTypedAnswers()
 	return DailyReviewModel{review: review, save: save}
 }
 
 // StartDailyReview loads the stored Progress and starts today's Daily Review
-// over the whole deck. It fails, starting nothing, when Progress cannot be
-// read.
-func StartDailyReview(deck core.Deck, dailyIO DailyReviewIO, ration int, src rand.Source) (DailyReviewModel, error) {
+// over the whole deck, its cards answered per answer. It fails, starting
+// nothing, when Progress cannot be read.
+func StartDailyReview(deck core.Deck, dailyIO DailyReviewIO, ration int, answer core.Answer, src rand.Source) (DailyReviewModel, error) {
 	progress, err := dailyIO.LoadProgress()
 	if err != nil {
 		return DailyReviewModel{}, err
 	}
-	review := core.NewDailyReview(deck, progress, dailyIO.Today(), ration, src)
+	review := core.NewDailyReview(deck, progress, dailyIO.Today(), ration, answer, src)
 	return NewDailyReview(review, dailyIO.SaveProgress), nil
 }
 

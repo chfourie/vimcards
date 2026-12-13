@@ -126,7 +126,7 @@ func TestALaterLaunchTheSameDayPractisesTheSameCards(t *testing.T) {
 	review(t, first, "k2")
 	progress := first.Progress()
 
-	later := NewDailyReview(deck, progress, day1, testRation, rand.NewPCG(5, 6))
+	later := NewDailyReview(deck, progress, day1, testRation, AnswerFlip, rand.NewPCG(5, 6))
 	dealt := practise(t, later.PracticeTodaysKeys(), gotAll)
 
 	if got, want := sorted(dealt), sorted(deckKeys(deck[:testRation])); !slices.Equal(got, want) {
@@ -138,7 +138,7 @@ func TestALaterLaunchTheSameDayPractisesTheSameCards(t *testing.T) {
 }
 
 func TestAPracticeRoundOnADayWithNoNewCardsIsEmpty(t *testing.T) {
-	r := NewDailyReview(testDeck(5), Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	r := NewDailyReview(testDeck(5), Progress{}, day1, testRation, AnswerFlip, rand.NewPCG(1, 2))
 	if !r.PracticeTodaysKeys().Done() {
 		t.Errorf("practice before any New card was met should hold no cards")
 	}

@@ -11,8 +11,8 @@ const DefaultRation = 15
 // description side first, self-graded like a Deck Run. Each grade updates the
 // Progress it was started with.
 //
-// A review that takes Typed answers (TakeTypedAnswers) grades a card from the
-// keys the user types instead, wherever the card's keys can be typed.
+// A review whose Answer setting is type grades a card from the keys the user
+// types instead, wherever the card's keys can be typed.
 type DailyReview struct {
 	typedAnswering
 	queue    []Card
@@ -28,16 +28,18 @@ type DailyReview struct {
 }
 
 // NewDailyReview starts today's review of the whole deck: every Due card,
-// shuffled with src, and no New cards. It works on its own copy of progress.
-func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src rand.Source) *DailyReview {
+// shuffled with src, and no New cards, taking each card's answer per answer.
+// It works on its own copy of progress.
+func NewDailyReview(deck Deck, progress Progress, today Date, ration int, answer Answer, src rand.Source) *DailyReview {
 	r := &DailyReview{
-		isNew:    map[Identity]bool{},
-		answered: map[Identity]bool{},
-		progress: progress.clone(),
-		today:    today,
-		deck:     deck,
-		ration:   ration,
-		rng:      rand.New(src),
+		typedAnswering: typedAnswering{setting: answer},
+		isNew:          map[Identity]bool{},
+		answered:       map[Identity]bool{},
+		progress:       progress.clone(),
+		today:          today,
+		deck:           deck,
+		ration:         ration,
+		rng:            rand.New(src),
 	}
 
 	r.queue = dueCards(deck, r.progress, today)
@@ -56,15 +58,6 @@ func (r *DailyReview) deal() {
 		return
 	}
 	r.show(r.queue[0], SideDescription)
-}
-
-// TakeTypedAnswers makes the review take Typed answers from here on, for
-// the current card too unless it has been flipped already.
-func (r *DailyReview) TakeTypedAnswers() {
-	r.enabled = true
-	if !r.flipped {
-		r.deal()
-	}
 }
 
 // PullNextRation adds one Ration's worth of New cards to a finished review,
@@ -194,14 +187,10 @@ func (r *DailyReview) TodaysKeys() Deck { return TodaysKeys(r.deck, r.progress, 
 
 // PracticeTodaysKeys starts a practice round over Today's keys: a Deck Run,
 // description side first, shuffled with the review's random source. It is
-// ephemeral like any Deck Run, so its grades never touch Progress. It takes
-// Typed answers when the review does.
+// ephemeral like any Deck Run, so its grades never touch Progress. Its cards
+// are answered per the review's Answer setting.
 func (r *DailyReview) PracticeTodaysKeys() *DeckRun {
-	run := NewDeckRun(r.TodaysKeys(), r.rng, FirstSideDescription)
-	if r.enabled {
-		run.TakeTypedAnswers()
-	}
-	return run
+	return NewDeckRun(r.TodaysKeys(), r.rng, FirstSideDescription, r.setting)
 }
 
 // CaughtUp reports a finished review with no New cards left in the Deck to

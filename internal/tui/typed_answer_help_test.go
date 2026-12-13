@@ -26,10 +26,7 @@ func TestHelpCoversTypedAnswersThePauseKeyAndTheSameKeyPairs(t *testing.T) {
 }
 
 func TestHelpLeavesTypedAnswersOutOfADrillThatTakesNone(t *testing.T) {
-	flipping := Model{
-		run:  core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideDescription),
-		name: "Deck Run",
-	}
+	flipping := New(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideDescription, core.AnswerFlip))
 
 	help := send(flipping, "?")
 

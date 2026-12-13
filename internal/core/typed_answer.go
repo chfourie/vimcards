@@ -32,25 +32,20 @@ type TypedAnswer struct {
 }
 
 // typedAnswering is the part of a drill that takes Typed answers. A drill
-// embeds it, calls show for every card it deals, and applies the Outcome
-// typeKey reports the way it applies the matching Self-grade.
+// embeds it with its Answer setting, calls show for every card it deals, and
+// applies the Outcome typeKey reports the way it applies the matching
+// Self-grade.
 type typedAnswering struct {
-	enabled bool
+	setting Answer
 	matcher *matcher
 	answer  TypedAnswer
 }
 
-// show starts the answer to a card dealt on side: by typing when the drill
-// takes Typed answers, the description side shows first and the card's keys
-// can be typed; by flipping otherwise.
+// show starts the answer to a card dealt on side, by typing or by flipping
+// as the Answer setting decides.
 func (t *typedAnswering) show(card Card, side Side) {
 	t.showNothing()
-	if !t.enabled || side != SideDescription {
-		return
-	}
-	if matcher, typeable := newMatcher(card); typeable {
-		t.matcher = matcher
-	}
+	t.matcher, _ = t.setting.matcherFor(card, side)
 }
 
 // showNothing ends the answer to the last card of a drill that has no card
@@ -65,7 +60,7 @@ func (t *typedAnswering) AnsweredByTyping() bool { return t.matcher != nil }
 
 // TakesTypedAnswers reports whether the drill takes Typed answers at all,
 // whatever the current card.
-func (t *typedAnswering) TakesTypedAnswers() bool { return t.enabled }
+func (t *typedAnswering) TakesTypedAnswers() bool { return t.setting == AnswerType }
 
 // TypedAnswer is the Typed answer to the current card so far. It stays
 // pending, with nothing typed, on a card that is flipped.

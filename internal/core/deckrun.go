@@ -7,9 +7,9 @@ import "math/rand/v2"
 // missed-it re-queues it at the end of the run. The run ends only once every
 // card has been got once. Runs are ephemeral: abandoning one loses nothing.
 //
-// A run that takes Typed answers (TakeTypedAnswers) grades a card dealt
-// description side first from the keys the user types instead, wherever the
-// card's keys can be typed.
+// A run whose Answer setting is type grades a card dealt description side
+// first from the keys the user types instead, wherever the card's keys can be
+// typed.
 type DeckRun struct {
 	typedAnswering
 	queue       []Card
@@ -23,17 +23,21 @@ type DeckRun struct {
 }
 
 // NewDeckRun starts a Deck Run over deck, shuffled with the given random
-// source, presenting each card's first side per firstSide. The source is
-// injectable so tests can seed it deterministically; it also drives the
-// per-card side draw when firstSide is random.
-func NewDeckRun(deck Deck, src rand.Source, firstSide FirstSide) *DeckRun {
+// source, presenting each card's first side per firstSide and taking its
+// answer per answer. The source is injectable so tests can seed it
+// deterministically; it also drives the per-card side draw when firstSide is
+// random.
+func NewDeckRun(deck Deck, src rand.Source, firstSide FirstSide, answer Answer) *DeckRun {
 	queue := make([]Card, len(deck))
 	copy(queue, deck)
 	rng := rand.New(src)
 	rng.Shuffle(len(queue), func(i, j int) {
 		queue[i], queue[j] = queue[j], queue[i]
 	})
-	r := &DeckRun{queue: queue, firstSide: firstSide, rng: rng, total: len(queue)}
+	r := &DeckRun{
+		typedAnswering: typedAnswering{setting: answer},
+		queue:          queue, firstSide: firstSide, rng: rng, total: len(queue),
+	}
 	r.deal()
 	return r
 }
@@ -47,15 +51,6 @@ func (r *DeckRun) deal() {
 	}
 	r.currentSide = r.firstSide.resolve(r.rng)
 	r.show(r.queue[0], r.currentSide)
-}
-
-// TakeTypedAnswers makes the run take Typed answers from here on, for the
-// current card too unless it has been flipped already.
-func (r *DeckRun) TakeTypedAnswers() {
-	r.enabled = true
-	if !r.Done() && !r.flipped {
-		r.show(r.queue[0], r.currentSide)
-	}
 }
 
 // Current returns the card being drilled, or ok=false when the run is done.

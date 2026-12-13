@@ -61,7 +61,7 @@ func TestACardSwitchedToFlippingIsTypedAgainTheNextTimeItIsDealt(t *testing.T) {
 }
 
 func TestSwitchingToFlippingChangesNothingWhereNoTypedAnswerIsPending(t *testing.T) {
-	flipped := NewDeckRun(Deck{normal("dd")}, rand.NewPCG(1, 2), FirstSideKeys)
+	flipped := NewDeckRun(Deck{normal("dd")}, rand.NewPCG(1, 2), FirstSideKeys, AnswerFlip)
 	flipped.Flip()
 	flipped.AnswerByFlipping()
 	if !flipped.Flipped() || flipped.AnsweredByTyping() {

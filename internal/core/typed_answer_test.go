@@ -10,8 +10,7 @@ import (
 // typedRun is a description-first Deck Run over cards that takes Typed
 // answers.
 func typedRun(cards ...Card) *DeckRun {
-	run := NewDeckRun(Deck(cards), rand.NewPCG(1, 2), FirstSideDescription)
-	run.TakeTypedAnswers()
+	run := NewDeckRun(Deck(cards), rand.NewPCG(1, 2), FirstSideDescription, AnswerType)
 	return run
 }
 
@@ -200,16 +199,15 @@ func selfGrades(t *testing.T, run *DeckRun, why string) {
 }
 
 func TestACardShownKeysSideFirstStillFlips(t *testing.T) {
-	run := NewDeckRun(Deck{normal("dd")}, rand.NewPCG(1, 2), FirstSideKeys)
-	run.TakeTypedAnswers()
+	run := NewDeckRun(Deck{normal("dd")}, rand.NewPCG(1, 2), FirstSideKeys, AnswerType)
 
 	selfGrades(t, run, "a card shown keys side first")
 }
 
-func TestARunThatDoesNotTakeTypedAnswersFlipsEveryCard(t *testing.T) {
-	run := NewDeckRun(Deck{normal("dd")}, rand.NewPCG(1, 2), FirstSideDescription)
+func TestARunWhoseAnswerSettingIsFlipFlipsEveryCard(t *testing.T) {
+	run := NewDeckRun(Deck{normal("dd")}, rand.NewPCG(1, 2), FirstSideDescription, AnswerFlip)
 
-	selfGrades(t, run, "a run that does not take Typed answers")
+	selfGrades(t, run, "a run whose Answer setting is flip")
 }
 
 func TestACardAnsweredByTypingCannotBeFlippedOrSelfGraded(t *testing.T) {
@@ -320,8 +318,7 @@ func TestACardWhoseKeysCannotBeReadStillFlips(t *testing.T) {
 }
 
 func TestWithARandomFirstSideOnlyTheCardsDealtDescriptionFirstAreTyped(t *testing.T) {
-	run := NewDeckRun(testDeck(40), rand.NewPCG(3, 4), FirstSideRandom)
-	run.TakeTypedAnswers()
+	run := NewDeckRun(testDeck(40), rand.NewPCG(3, 4), FirstSideRandom, AnswerType)
 	typed, flipped := 0, 0
 
 	for !run.Done() {
@@ -345,20 +342,5 @@ func TestWithARandomFirstSideOnlyTheCardsDealtDescriptionFirstAreTyped(t *testin
 
 	if typed == 0 || flipped == 0 {
 		t.Errorf("setup: want cards of both kinds, got %d typed and %d flipped", typed, flipped)
-	}
-}
-
-func TestACardAlreadyFlippedStaysFlippedWhenTheRunStartsTakingTypedAnswers(t *testing.T) {
-	run := NewDeckRun(Deck{normal("dd"), normal("yy")}, rand.NewPCG(1, 2), FirstSideDescription)
-	run.Flip()
-
-	run.TakeTypedAnswers()
-
-	if run.AnsweredByTyping() || !run.Flipped() {
-		t.Fatal("the card on show was already flipped and should stay that way")
-	}
-	run.Grade(true)
-	if !run.AnsweredByTyping() {
-		t.Error("the next card should be answered by typing")
 	}
 }

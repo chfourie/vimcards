@@ -30,8 +30,7 @@ func keyPresses(keys string) []string { return strings.Split(keys, "") }
 
 // typedReview is a Daily Review of deck on today that takes Typed answers.
 func typedReview(deck Deck, progress Progress, today Date) *DailyReview {
-	r := NewDailyReview(deck, progress, today, testRation, rand.NewPCG(1, 2))
-	r.TakeTypedAnswers()
+	r := NewDailyReview(deck, progress, today, testRation, AnswerType, rand.NewPCG(1, 2))
 	return r
 }
 
@@ -253,9 +252,8 @@ func TestTypedAnswersScheduleCardsExactlyAsTheMatchingSelfGradesDo(t *testing.T)
 
 	selfGradedProgress, typedProgress := Progress{}, Progress{}
 	for _, day := range days {
-		selfGraded := NewDailyReview(deck, selfGradedProgress, day.today, ration, rand.NewPCG(1, 2))
-		typed := NewDailyReview(deck, typedProgress, day.today, ration, rand.NewPCG(1, 2))
-		typed.TakeTypedAnswers()
+		selfGraded := NewDailyReview(deck, selfGradedProgress, day.today, ration, AnswerFlip, rand.NewPCG(1, 2))
+		typed := NewDailyReview(deck, typedProgress, day.today, ration, AnswerType, rand.NewPCG(1, 2))
 
 		wantDealt, gotDealt := review(t, selfGraded, day.missFirst...), typedThrough(t, typed, day.missFirst...)
 		if day.pull {
@@ -325,21 +323,5 @@ func TestInADailyReviewACardWhoseKeysCannotBeTypedStillFlips(t *testing.T) {
 
 	if card, _ := r.Current(); card.Keys != "dd" || !r.AnsweredByTyping() || r.VisibleSide() != SideDescription {
 		t.Error("the next card, dd, should be answered by typing")
-	}
-}
-
-func TestACardAlreadyFlippedStaysFlippedWhenTheReviewStartsTakingTypedAnswers(t *testing.T) {
-	progress := dueProgress(testDeck(2), 2, march(5))
-	r := NewDailyReview(testDeck(2), progress, march(5), testRation, rand.NewPCG(1, 2))
-	r.Flip()
-
-	r.TakeTypedAnswers()
-
-	if r.AnsweredByTyping() || !r.Flipped() {
-		t.Fatal("the card on show was already flipped and should stay that way")
-	}
-	r.Grade(true)
-	if !r.AnsweredByTyping() {
-		t.Error("the next card should be answered by typing")
 	}
 }

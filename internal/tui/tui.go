@@ -82,10 +82,8 @@ type Model struct {
 	width, height int
 }
 
-// New returns a TUI model driving the given Deck Run. The terminal hears the
-// keys the user presses, so the run takes Typed answers.
+// New returns a TUI model driving the given Deck Run.
 func New(run *core.DeckRun) Model {
-	run.TakeTypedAnswers()
 	return Model{run: run, name: "Deck Run", parentName: "the menu"}
 }
 

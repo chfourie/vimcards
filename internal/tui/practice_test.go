@@ -24,7 +24,7 @@ func practiceDeck() core.Deck {
 // Progress.
 func todaysKeysScreen(t *testing.T, parent Screen) (DailyReviewModel, *int) {
 	t.Helper()
-	review := core.NewDailyReview(practiceDeck(), core.Progress{}, core.NewDate(2026, 3, 1), 3, rand.NewPCG(1, 2))
+	review := core.NewDailyReview(practiceDeck(), core.Progress{}, core.NewDate(2026, 3, 1), 3, core.AnswerType, rand.NewPCG(1, 2))
 	saves := 0
 	m := NewDailyReview(review, func(core.Progress) error { saves++; return nil })
 	m.parent = parent
@@ -76,7 +76,7 @@ func TestQuittingFromPractice(t *testing.T) {
 }
 
 func TestPracticeIsNotOfferedBeforeAnyNewCardWasMet(t *testing.T) {
-	review := core.NewDailyReview(practiceDeck(), core.Progress{}, core.NewDate(2026, 3, 1), 3, rand.NewPCG(1, 2))
+	review := core.NewDailyReview(practiceDeck(), core.Progress{}, core.NewDate(2026, 3, 1), 3, core.AnswerType, rand.NewPCG(1, 2))
 	m := NewDailyReview(review, func(core.Progress) error { return nil })
 
 	if _, ok := send(m, practiseTodaysKeysKey).(DailyReviewModel); !ok {

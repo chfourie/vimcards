@@ -52,7 +52,7 @@ func drainRun(t *testing.T, run *DeckRun, grade func(keys string) bool) []Card {
 
 func TestDeckRunDealsEveryCardExactlyOnceThenEnds(t *testing.T) {
 	deck := testDeck(15)
-	run := NewDeckRun(deck, rand.NewPCG(1, 2), FirstSideDescription)
+	run := NewDeckRun(deck, rand.NewPCG(1, 2), FirstSideDescription, AnswerFlip)
 
 	seen := drainRun(t, run, nil)
 
@@ -76,7 +76,7 @@ func TestDeckRunDealsEveryCardExactlyOnceThenEnds(t *testing.T) {
 func TestDeckRunShufflesViaInjectedSource(t *testing.T) {
 	deck := testDeck(15)
 	order := func(seed uint64) []Card {
-		return drainRun(t, NewDeckRun(deck, rand.NewPCG(seed, seed), FirstSideDescription), nil)
+		return drainRun(t, NewDeckRun(deck, rand.NewPCG(seed, seed), FirstSideDescription, AnswerFlip), nil)
 	}
 
 	a1, a2, b := order(1), order(1), order(42)
@@ -99,7 +99,7 @@ func TestDeckRunShufflesViaInjectedSource(t *testing.T) {
 }
 
 func TestDeckRunGradeResetsFlip(t *testing.T) {
-	run := NewDeckRun(testDeck(3), rand.NewPCG(7, 7), FirstSideDescription)
+	run := NewDeckRun(testDeck(3), rand.NewPCG(7, 7), FirstSideDescription, AnswerFlip)
 	run.Flip()
 	run.Grade(true)
 	if run.Flipped() {
@@ -108,7 +108,7 @@ func TestDeckRunGradeResetsFlip(t *testing.T) {
 }
 
 func TestDeckRunGradeInertBeforeFlip(t *testing.T) {
-	run := NewDeckRun(testDeck(3), rand.NewPCG(7, 7), FirstSideDescription)
+	run := NewDeckRun(testDeck(3), rand.NewPCG(7, 7), FirstSideDescription, AnswerFlip)
 	before, _ := run.Current()
 
 	run.Grade(true)
@@ -126,7 +126,7 @@ func TestDeckRunGradeInertBeforeFlip(t *testing.T) {
 }
 
 func TestDeckRunProgress(t *testing.T) {
-	run := NewDeckRun(testDeck(3), rand.NewPCG(7, 7), FirstSideDescription)
+	run := NewDeckRun(testDeck(3), rand.NewPCG(7, 7), FirstSideDescription, AnswerFlip)
 	pos, total := run.Progress()
 	if pos != 1 || total != 3 {
 		t.Errorf("Progress() = %d/%d, want 1/3", pos, total)
@@ -139,7 +139,7 @@ func TestDeckRunProgress(t *testing.T) {
 }
 
 func TestDeckRunSingleCard(t *testing.T) {
-	run := NewDeckRun(testDeck(1), rand.NewPCG(3, 3), FirstSideDescription)
+	run := NewDeckRun(testDeck(1), rand.NewPCG(3, 3), FirstSideDescription, AnswerFlip)
 	seen := drainRun(t, run, nil)
 	if len(seen) != 1 || !run.Done() {
 		t.Errorf("single-card run: saw %d cards, done=%v", len(seen), run.Done())
@@ -151,7 +151,7 @@ func TestDeckRunSingleCard(t *testing.T) {
 // been dealt, and the run only ends once it too has been got.
 func TestDeckRunMissedCardReappearsAfterInitialPass(t *testing.T) {
 	deck := testDeck(5)
-	run := NewDeckRun(deck, rand.NewPCG(9, 9), FirstSideDescription)
+	run := NewDeckRun(deck, rand.NewPCG(9, 9), FirstSideDescription, AnswerFlip)
 
 	firstCard, _ := run.Current()
 	missedKeys := firstCard.Keys
@@ -192,7 +192,7 @@ func TestDeckRunMissedCardReappearsAfterInitialPass(t *testing.T) {
 // any card, including re-queued misses, has not yet been graded got-it.
 func TestDeckRunEndsOnlyWhenAllCardsGotOnce(t *testing.T) {
 	deck := testDeck(4)
-	run := NewDeckRun(deck, rand.NewPCG(2, 2), FirstSideDescription)
+	run := NewDeckRun(deck, rand.NewPCG(2, 2), FirstSideDescription, AnswerFlip)
 
 	missed := map[string]bool{}
 	firstFour := 0
@@ -217,7 +217,7 @@ func TestDeckRunEndsOnlyWhenAllCardsGotOnce(t *testing.T) {
 // several times in a row keeps getting re-queued until finally got.
 func TestDeckRunRepeatedlyMissedCardKeepsReturning(t *testing.T) {
 	deck := testDeck(3)
-	run := NewDeckRun(deck, rand.NewPCG(11, 11), FirstSideDescription)
+	run := NewDeckRun(deck, rand.NewPCG(11, 11), FirstSideDescription, AnswerFlip)
 
 	target, _ := run.Current()
 	misses := 0
@@ -253,7 +253,7 @@ func TestDeckRunRepeatedlyMissedCardKeepsReturning(t *testing.T) {
 
 func TestDeckRunRemainingAndRequeuedCounters(t *testing.T) {
 	deck := testDeck(3)
-	run := NewDeckRun(deck, rand.NewPCG(5, 5), FirstSideDescription)
+	run := NewDeckRun(deck, rand.NewPCG(5, 5), FirstSideDescription, AnswerFlip)
 
 	if r := run.Remaining(); r != 3 {
 		t.Fatalf("Remaining() = %d, want 3", r)
@@ -304,7 +304,7 @@ func dealtSides(t *testing.T, run *DeckRun, deals int) []Side {
 }
 
 func TestDeckRunFirstSideDescriptionIsUniform(t *testing.T) {
-	run := NewDeckRun(testDeck(5), rand.NewPCG(1, 1), FirstSideDescription)
+	run := NewDeckRun(testDeck(5), rand.NewPCG(1, 1), FirstSideDescription, AnswerFlip)
 	for _, side := range dealtSides(t, run, 12) {
 		if side != SideDescription {
 			t.Fatalf("first side = %v, want %v for FirstSideDescription", side, SideDescription)
@@ -313,7 +313,7 @@ func TestDeckRunFirstSideDescriptionIsUniform(t *testing.T) {
 }
 
 func TestDeckRunFirstSideKeysIsUniform(t *testing.T) {
-	run := NewDeckRun(testDeck(5), rand.NewPCG(1, 1), FirstSideKeys)
+	run := NewDeckRun(testDeck(5), rand.NewPCG(1, 1), FirstSideKeys, AnswerFlip)
 	for _, side := range dealtSides(t, run, 12) {
 		if side != SideKeys {
 			t.Fatalf("first side = %v, want %v for FirstSideKeys", side, SideKeys)
@@ -324,7 +324,7 @@ func TestDeckRunFirstSideKeysIsUniform(t *testing.T) {
 // TestDeckRunFirstSideRandomVariesWithinARun verifies random first side is
 // decided per card: a single run contains both directions.
 func TestDeckRunFirstSideRandomVariesWithinARun(t *testing.T) {
-	run := NewDeckRun(testDeck(10), rand.NewPCG(1, 1), FirstSideRandom)
+	run := NewDeckRun(testDeck(10), rand.NewPCG(1, 1), FirstSideRandom, AnswerFlip)
 
 	sawDescription, sawKeys := false, false
 	for i := 0; i < 30 && !run.Done(); i++ {
@@ -347,7 +347,7 @@ func TestDeckRunFirstSideRandomVariesWithinARun(t *testing.T) {
 // card is not stuck on the side it showed before: random is redrawn every
 // presentation, including on reappearance after a miss.
 func TestDeckRunFirstSideRandomIsNotStickyAcrossRequeue(t *testing.T) {
-	run := NewDeckRun(testDeck(1), rand.NewPCG(1, 1), FirstSideRandom)
+	run := NewDeckRun(testDeck(1), rand.NewPCG(1, 1), FirstSideRandom, AnswerFlip)
 
 	sides := dealtSides(t, run, 30)
 

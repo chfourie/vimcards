@@ -19,7 +19,7 @@ var findFiles = core.Card{
 
 // typedDeckRun is the Deck Run screen over cards, description side first.
 func typedDeckRun(cards ...core.Card) Model {
-	return New(core.NewDeckRun(core.Deck(cards), rand.NewPCG(1, 2), core.FirstSideDescription))
+	return New(core.NewDeckRun(core.Deck(cards), rand.NewPCG(1, 2), core.FirstSideDescription, core.AnswerType))
 }
 
 func shows(t *testing.T, screen Screen, wanted ...string) {
@@ -173,9 +173,9 @@ func TestKeyPressesOfEveryKindAnswerACardAndAreEchoedInCardNotation(t *testing.T
 func TestCardsThatCannotBeTypedStillFlipAndSelfGrade(t *testing.T) {
 	unreadable := core.Card{Mode: core.ModeNormal, Description: "Surround a motion", Keys: "<Plug>(surround)"}
 	flipping := map[string]Model{
-		"a card vimcards cannot read":   typedDeckRun(unreadable),
-		"a card shown keys side first":  New(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideKeys)),
-		"a run taking no Typed answers": newPractice(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideDescription), DailyReviewModel{}),
+		"a card vimcards cannot read":  typedDeckRun(unreadable),
+		"a card shown keys side first": New(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideKeys, core.AnswerType)),
+		"a run whose Answer is flip":   New(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideDescription, core.AnswerFlip)),
 	}
 	for name, drill := range flipping {
 		shows(t, drill, "flip")

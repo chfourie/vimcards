@@ -18,10 +18,8 @@ type EndlessModel struct {
 	width, height int
 }
 
-// NewEndless returns a TUI model driving the given Endless Mode run. The
-// terminal hears the keys the user presses, so the run takes Typed answers.
+// NewEndless returns a TUI model driving the given Endless Mode run.
 func NewEndless(run *core.EndlessRun) EndlessModel {
-	run.TakeTypedAnswers()
 	return EndlessModel{run: run}
 }
 

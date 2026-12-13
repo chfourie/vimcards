@@ -156,7 +156,7 @@ func main() {
 		}
 		switch chosen.Activity {
 		case core.ActivityDailyReview:
-			review, err := tui.StartDailyReview(d, dailyIO, chosen.Ration, src)
+			review, err := tui.StartDailyReview(d, dailyIO, chosen.Ration, core.DefaultAnswer, src)
 			if err != nil {
 				fail(err)
 			}
@@ -170,9 +170,9 @@ func main() {
 			}
 			screen = tui.NewReference(core.Reference(d, chosen.Categories), chosen.Layout, onLayout)
 		case core.ActivityEndless:
-			screen = tui.NewEndless(core.NewEndlessRun(scoped, src, chosen.FirstSide))
+			screen = tui.NewEndless(core.NewEndlessRun(scoped, src, chosen.FirstSide, core.DefaultAnswer))
 		default:
-			screen = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide))
+			screen = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide, core.DefaultAnswer))
 		}
 		saveLastUsed(configDir, chosen)
 	} else {

@@ -30,7 +30,7 @@ func (s *savedProgress) save(progress core.Progress) error {
 // of a pulled Ration of 3, with the Progress it saves.
 func pulledDailyReview() (DailyReviewModel, *savedProgress) {
 	saved := &savedProgress{}
-	review := core.NewDailyReview(practiceDeck(), core.Progress{}, practiceDay, 3, rand.NewPCG(1, 2))
+	review := core.NewDailyReview(practiceDeck(), core.Progress{}, practiceDay, 3, core.AnswerType, rand.NewPCG(1, 2))
 	m := NewDailyReview(review, saved.save)
 	return send(m, pullNextRationKey).(DailyReviewModel), saved
 }
@@ -93,7 +93,7 @@ func TestOnlyTheKeyThatDecidesATypedAnswerSavesProgress(t *testing.T) {
 }
 
 func TestADailyReviewWarnsWhenATypedAnswerCannotBeSaved(t *testing.T) {
-	review := core.NewDailyReview(practiceDeck(), core.Progress{}, practiceDay, 3, rand.NewPCG(1, 2))
+	review := core.NewDailyReview(practiceDeck(), core.Progress{}, practiceDay, 3, core.AnswerType, rand.NewPCG(1, 2))
 	m := NewDailyReview(review, func(core.Progress) error { return errors.New("disk full") })
 
 	answer := send(m, pullNextRationKey, "k", "0")
@@ -104,7 +104,7 @@ func TestADailyReviewWarnsWhenATypedAnswerCannotBeSaved(t *testing.T) {
 func TestADailyReviewCardThatCannotBeTypedStillFlipsAndIsSelfGraded(t *testing.T) {
 	scroll := core.Card{Mode: core.ModeNormal, Description: "Scroll up", Keys: "<ScrollWheelUp>"}
 	saved := &savedProgress{}
-	review := core.NewDailyReview(core.Deck{scroll, findFiles}, core.Progress{}, practiceDay, 3, rand.NewPCG(1, 2))
+	review := core.NewDailyReview(core.Deck{scroll, findFiles}, core.Progress{}, practiceDay, 3, core.AnswerType, rand.NewPCG(1, 2))
 	flipping := send(NewDailyReview(review, saved.save), pullNextRationKey)
 	shows(t, flipping, "Scroll up", "flip")
 	hides(t, flipping, "type the keys")
@@ -133,7 +133,7 @@ func TestADailyReviewOpenedDirectlyTakesTypedAnswers(t *testing.T) {
 		SaveProgress: saved.save,
 	}
 
-	m, err := StartDailyReview(practiceDeck(), dailyIO, 3, rand.NewPCG(1, 2))
+	m, err := StartDailyReview(practiceDeck(), dailyIO, 3, core.AnswerType, rand.NewPCG(1, 2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestCtrlOpenBracketAnswersAnEscCardInADailyReview(t *testing.T) {
 	menu := sampleMenu(core.ActivityDailyReview)
 
 	for _, k := range []string{"esc", "ctrl+["} {
-		review := core.NewDailyReview(core.Deck{leaveInsertMode}, core.Progress{}, practiceDay, 3, rand.NewPCG(1, 2))
+		review := core.NewDailyReview(core.Deck{leaveInsertMode}, core.Progress{}, practiceDay, 3, core.AnswerType, rand.NewPCG(1, 2))
 		m := NewDailyReview(review, func(core.Progress) error { return nil })
 		m.parent = menu
 
@@ -189,7 +189,7 @@ func TestAPracticeRoundIsAnsweredOnTheTypingScreenThenShownOnTheAnswerScreen(t *
 // endlessScreen is the Endless Mode screen over cards, each dealt on
 // firstSide.
 func endlessScreen(firstSide core.FirstSide, cards ...core.Card) EndlessModel {
-	return NewEndless(core.NewEndlessRun(core.Deck(cards), rand.NewPCG(1, 2), firstSide))
+	return NewEndless(core.NewEndlessRun(core.Deck(cards), rand.NewPCG(1, 2), firstSide, core.AnswerType))
 }
 
 func TestAnEndlessModeCardIsAnsweredOnTheTypingScreenThenShownOnTheAnswerScreen(t *testing.T) {

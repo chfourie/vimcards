@@ -133,7 +133,7 @@ func TestScopeWorksWithDeckRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Scope returned error: %v", err)
 	}
-	run := NewDeckRun(scoped, rand.NewPCG(1, 2), FirstSideDescription)
+	run := NewDeckRun(scoped, rand.NewPCG(1, 2), FirstSideDescription, AnswerFlip)
 	seen := drainRun(t, run, nil)
 	if len(seen) != len(scoped) {
 		t.Fatalf("scoped Deck Run saw %d cards, want %d", len(seen), len(scoped))
@@ -153,7 +153,7 @@ func TestScopeWorksWithEndlessRun(t *testing.T) {
 		inScope[c.Keys] = true
 	}
 
-	run := NewEndlessRun(scoped, rand.NewPCG(1, 2), FirstSideDescription)
+	run := NewEndlessRun(scoped, rand.NewPCG(1, 2), FirstSideDescription, AnswerFlip)
 	for i := 0; i < 10; i++ {
 		if !inScope[run.Current().Keys] {
 			t.Fatalf("Endless Run dealt out-of-scope card %q", run.Current().Keys)

@@ -8,9 +8,9 @@ import "math/rand/v2"
 // and no progress; Advance simply deals the next card. Like DeckRun, an
 // EndlessRun is ephemeral: abandoning one loses nothing.
 //
-// A run that takes Typed answers (TakeTypedAnswers) has the user type the
-// keys of a card dealt description side first, wherever they can be typed,
-// and shows how the answer came out. It still grades nothing.
+// A run whose Answer setting is type has the user type the keys of a card
+// dealt description side first, wherever they can be typed, and shows how the
+// answer came out. It still grades nothing.
 type EndlessRun struct {
 	typedAnswering
 	deck        Deck
@@ -22,11 +22,14 @@ type EndlessRun struct {
 }
 
 // NewEndlessRun starts an Endless Mode drill over deck, drawing cards with
-// the given random source and presenting each dealt card's first side per
-// firstSide. The source is injectable so tests can seed it deterministically.
-// deck must be non-empty.
-func NewEndlessRun(deck Deck, src rand.Source, firstSide FirstSide) *EndlessRun {
-	r := &EndlessRun{deck: deck, firstSide: firstSide, rng: rand.New(src), index: -1}
+// the given random source, presenting each dealt card's first side per
+// firstSide and taking its answer per answer. The source is injectable so
+// tests can seed it deterministically. deck must be non-empty.
+func NewEndlessRun(deck Deck, src rand.Source, firstSide FirstSide, answer Answer) *EndlessRun {
+	r := &EndlessRun{
+		typedAnswering: typedAnswering{setting: answer},
+		deck:           deck, firstSide: firstSide, rng: rand.New(src), index: -1,
+	}
 	r.deal()
 	return r
 }
@@ -45,15 +48,6 @@ func (r *EndlessRun) deal() {
 	r.currentSide = r.firstSide.resolve(r.rng)
 	r.flipped = false
 	r.show(r.Current(), r.currentSide)
-}
-
-// TakeTypedAnswers makes the run take Typed answers from here on, for the
-// current card too unless it has been flipped already.
-func (r *EndlessRun) TakeTypedAnswers() {
-	r.enabled = true
-	if !r.flipped {
-		r.show(r.Current(), r.currentSide)
-	}
 }
 
 // Current returns the card currently being drilled.

@@ -35,7 +35,7 @@ func drawEndless(t *testing.T, run *EndlessRun, n int) (cards []Card, sides []Si
 }
 
 func TestEndlessRunNeverRepeatsConsecutively(t *testing.T) {
-	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideDescription)
+	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideDescription, AnswerFlip)
 	cards, _ := drawEndless(t, run, 500)
 
 	for i := 1; i < len(cards); i++ {
@@ -46,7 +46,7 @@ func TestEndlessRunNeverRepeatsConsecutively(t *testing.T) {
 }
 
 func TestEndlessRunRepeatsDoOccur(t *testing.T) {
-	run := NewEndlessRun(testDeck(3), rand.NewPCG(1, 1), FirstSideDescription)
+	run := NewEndlessRun(testDeck(3), rand.NewPCG(1, 1), FirstSideDescription, AnswerFlip)
 	cards, _ := drawEndless(t, run, 200)
 
 	counts := map[string]int{}
@@ -67,7 +67,7 @@ func TestEndlessRunRepeatsDoOccur(t *testing.T) {
 
 func TestEndlessRunSingleCardScopeDealsItRepeatedly(t *testing.T) {
 	deck := testDeck(1)
-	run := NewEndlessRun(deck, rand.NewPCG(1, 1), FirstSideDescription)
+	run := NewEndlessRun(deck, rand.NewPCG(1, 1), FirstSideDescription, AnswerFlip)
 	cards, _ := drawEndless(t, run, 20)
 
 	for i, c := range cards {
@@ -78,7 +78,7 @@ func TestEndlessRunSingleCardScopeDealsItRepeatedly(t *testing.T) {
 }
 
 func TestEndlessRunFirstSideDescriptionIsUniform(t *testing.T) {
-	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideDescription)
+	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideDescription, AnswerFlip)
 	_, sides := drawEndless(t, run, 20)
 	for _, side := range sides {
 		if side != SideDescription {
@@ -88,7 +88,7 @@ func TestEndlessRunFirstSideDescriptionIsUniform(t *testing.T) {
 }
 
 func TestEndlessRunFirstSideKeysIsUniform(t *testing.T) {
-	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideKeys)
+	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideKeys, AnswerFlip)
 	_, sides := drawEndless(t, run, 20)
 	for _, side := range sides {
 		if side != SideKeys {
@@ -100,7 +100,7 @@ func TestEndlessRunFirstSideKeysIsUniform(t *testing.T) {
 // TestEndlessRunFirstSideRandomVariesPerDeal verifies random first side is
 // decided independently on every deal, not just once per card.
 func TestEndlessRunFirstSideRandomVariesPerDeal(t *testing.T) {
-	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideRandom)
+	run := NewEndlessRun(testDeck(5), rand.NewPCG(1, 1), FirstSideRandom, AnswerFlip)
 	_, sides := drawEndless(t, run, 60)
 
 	sawDescription, sawKeys := false, false
@@ -121,7 +121,7 @@ func TestEndlessRunFirstSideRandomVariesPerDeal(t *testing.T) {
 // single-card scope still gets a fresh random side on each of its repeated
 // deals, mirroring DeckRun's re-queue behaviour.
 func TestEndlessRunFirstSideRandomVariesForRepeatedSingleCard(t *testing.T) {
-	run := NewEndlessRun(testDeck(1), rand.NewPCG(1, 1), FirstSideRandom)
+	run := NewEndlessRun(testDeck(1), rand.NewPCG(1, 1), FirstSideRandom, AnswerFlip)
 	_, sides := drawEndless(t, run, 40)
 
 	sawDescription, sawKeys := false, false

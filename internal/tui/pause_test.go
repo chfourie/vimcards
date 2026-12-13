@@ -183,3 +183,15 @@ func TestTheTypingScreenSaysHowToPause(t *testing.T) {
 	answerScreen := send(typing, "x")
 	hides(t, answerScreen, "ctrl+c", "pause")
 }
+
+func TestCtrlCStillQuitsOnceTheTypedAnswerIsNoLongerPending(t *testing.T) {
+	notPending := map[string]Screen{
+		"a card flipped from the pause screen": send(typedDeckRun(findFiles), "ctrl+c", "f"),
+		"the answer screen after a resume":     send(typedDeckRun(findFiles), "ctrl+c", "enter", "x"),
+	}
+	for name, screen := range notPending {
+		if o := press(screen, "ctrl+c"); !o.quits() || o.showsPause() {
+			t.Errorf("ctrl+c on %s should quit as before", name)
+		}
+	}
+}

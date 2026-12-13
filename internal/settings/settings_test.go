@@ -233,3 +233,41 @@ func TestScopeWithinEmptyScopeStaysWholeDeck(t *testing.T) {
 		t.Errorf("ScopeWithin = %v, want nil (whole deck)", got)
 	}
 }
+
+func TestSaveThenLoadRoundTripsDisabledPacks(t *testing.T) {
+	dir := t.TempDir()
+	saved := Default()
+	saved.DisabledPacks = []string{"lazyvim", "work"}
+	if err := Save(dir, saved); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if got := Load(dir); !reflect.DeepEqual(got, saved) {
+		t.Errorf("Load after Save = %+v, want %+v", got, saved)
+	}
+}
+
+func TestLoadReadsDisabledPacksFromAHandWrittenFile(t *testing.T) {
+	dir := t.TempDir()
+	src := "activity: deck-run\ndisabled-packs:\n  - lazyvim\n"
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if got := Load(dir).DisabledPacks; !reflect.DeepEqual(got, []string{"lazyvim"}) {
+		t.Errorf("DisabledPacks = %v, want [lazyvim]", got)
+	}
+}
+
+func TestLoadOfAFileWrittenBeforePacksDisablesNothing(t *testing.T) {
+	dir := t.TempDir()
+	src := "activity: endless\nfirst-side: keys\nlayout: two-pane\n"
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	s := Load(dir)
+	if len(s.DisabledPacks) != 0 {
+		t.Errorf("DisabledPacks = %v, want none", s.DisabledPacks)
+	}
+	if s.Activity != core.ActivityEndless || s.FirstSide != core.FirstSideKeys || s.Layout != core.LayoutTwoPane {
+		t.Errorf("existing fields should load unchanged, got %+v", s)
+	}
+}

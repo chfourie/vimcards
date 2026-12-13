@@ -36,7 +36,7 @@ func TestFirstRunDoesNotSeedTheLazyvimPack(t *testing.T) {
 		t.Fatalf("Load returned error: %v", err)
 	}
 	for _, p := range loaded.Packs {
-		if p.Name == "lazyvim" {
+		if p.Name == "lazyvim" && p.State != PackAvailable {
 			t.Errorf("first run enabled the lazyvim Pack: %+v", loaded.Packs)
 		}
 	}
@@ -45,7 +45,7 @@ func TestFirstRunDoesNotSeedTheLazyvimPack(t *testing.T) {
 	}
 }
 
-// Placing the Pack file by hand enables it until the Packs screen exists: its
+// Placing the Pack file by hand enables it, as the Packs screen does: its
 // cards then take over the stock keys LazyVim changes.
 func TestAHandPlacedLazyvimPackLayersOverTheVimPack(t *testing.T) {
 	dir := t.TempDir()
@@ -59,7 +59,7 @@ func TestAHandPlacedLazyvimPackLayersOverTheVimPack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load returned error: %v", err)
 	}
-	wantLazyvim := PackInfo{Name: "lazyvim", Layer: core.LayerShipped, Cards: len(shippedLazyvim(t).Cards)}
+	wantLazyvim := PackInfo{Name: "lazyvim", Layer: core.LayerShipped, State: PackEnabled, Cards: len(shippedLazyvim(t).Cards)}
 	if !slices.Contains(loaded.Packs, wantLazyvim) {
 		t.Errorf("Packs = %+v, want them to include %+v", loaded.Packs, wantLazyvim)
 	}

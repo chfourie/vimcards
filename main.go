@@ -181,10 +181,11 @@ func main() {
 		model = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Layout,
 			lastUsed.Categories,
 			func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string) {
-				saveLastUsed(configDir, settings.Settings{
-					Activity: activity, FirstSide: first, Layout: layout, Categories: scope,
-				})
-			}).WithDailyReview(dailyIO, core.DefaultRation)
+				// Reread so what the Packs screen saved meanwhile is kept.
+				s := settings.Load(configDir)
+				s.Activity, s.FirstSide, s.Layout, s.Categories = activity, first, layout, scope
+				saveLastUsed(configDir, s)
+			}).WithDailyReview(dailyIO, core.DefaultRation).WithPacks(configDir)
 	}
 
 	program := tea.NewProgram(model, tea.WithAltScreen())

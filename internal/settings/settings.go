@@ -25,12 +25,14 @@ const FileName = "settings.yaml"
 // Settings are the drill settings persisted between launches. An empty
 // Categories list means the whole deck (the default scope). Layout is the
 // Reference's last-used presentation, restored so it opens the way it was
-// left.
+// left. DisabledPacks names the Packs that are kept on disk but contribute
+// nothing to the Deck.
 type Settings struct {
-	Activity   core.Activity  `yaml:"activity"`
-	FirstSide  core.FirstSide `yaml:"first-side"`
-	Layout     core.Layout    `yaml:"layout"`
-	Categories []string       `yaml:"categories,omitempty"`
+	Activity      core.Activity  `yaml:"activity"`
+	FirstSide     core.FirstSide `yaml:"first-side"`
+	Layout        core.Layout    `yaml:"layout"`
+	Categories    []string       `yaml:"categories,omitempty"`
+	DisabledPacks []string       `yaml:"disabled-packs,omitempty"`
 }
 
 // Default is the out-of-the-box drill: a Deck Run, description side first,
@@ -61,6 +63,7 @@ func Load(configDir string) Settings {
 		FirstSide  string   `yaml:"first-side"`
 		Layout     string   `yaml:"layout"`
 		Categories []string `yaml:"categories"`
+		Disabled   []string `yaml:"disabled-packs"`
 	}
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return s
@@ -82,6 +85,7 @@ func Load(configDir string) Settings {
 		s.Layout = layout
 	}
 	s.Categories = raw.Categories
+	s.DisabledPacks = raw.Disabled
 	return s
 }
 

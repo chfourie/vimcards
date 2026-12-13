@@ -49,6 +49,7 @@ var setupBindings = []binding{
 	{"space", "select / toggle"},
 	{"a", "all categories on or off"},
 	{"enter", "start"},
+	{"p", "manage Packs"},
 	{"?", "toggle this help"},
 	{"q / esc", "quit"},
 }

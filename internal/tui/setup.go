@@ -54,6 +54,8 @@ type SetupModel struct {
 	dailyIO DailyReviewIO
 	ration  int
 
+	configDir string // where the Packs live; empty when the Packs screen is unavailable
+
 	activity core.Activity
 	first    core.FirstSide
 	layout   core.Layout
@@ -117,6 +119,13 @@ func (m SetupModel) WithDailyReview(dailyIO DailyReviewIO, ration int) SetupMode
 	return m
 }
 
+// WithPacks makes the Packs screen reachable from the menu with p, managing
+// the Packs in configDir.
+func (m SetupModel) WithPacks(configDir string) SetupModel {
+	m.configDir = configDir
+	return m
+}
+
 func (m SetupModel) Init() tea.Cmd { return nil }
 
 func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -168,6 +177,8 @@ func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.toggleAll()
 		case "enter":
 			return m.startDrill()
+		case "p":
+			return m.openPacks()
 		}
 	}
 	return m, nil
@@ -297,6 +308,18 @@ func (m SetupModel) startDailyReview() (tea.Model, tea.Cmd) {
 	review.width, review.height = m.width, m.height
 	review.parent = m
 	return review, nil
+}
+
+// openPacks swaps in the Packs screen, which hands back a menu over the
+// reloaded Deck when the user leaves it.
+func (m SetupModel) openPacks() (tea.Model, tea.Cmd) {
+	if m.configDir == "" {
+		m.notice = "the Packs screen is not available here"
+		return m, nil
+	}
+	packs := NewPacks(m.configDir, m)
+	packs.width, packs.height = m.width, m.height
+	return packs, nil
 }
 
 // scope is the category scope the current selection stands for: nil (the
@@ -498,6 +521,7 @@ func (m SetupModel) hints() string {
 		keyHint("space", "toggle") + sep +
 		keyHint("a", "all") + sep +
 		keyHint("enter", "start") + sep +
+		keyHint("p", "packs") + sep +
 		keyHint("?", "help") + sep +
 		keyHint("q", "quit")
 }

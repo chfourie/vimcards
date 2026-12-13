@@ -255,9 +255,9 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 
 	// Persist the chosen settings as the next launch's defaults — shared
 	// with the TUI. Settings are a convenience: failure warns, never blocks.
-	if err := settings.Save(s.configDir, settings.Settings{
-		Activity: activity, FirstSide: first, Categories: scope,
-	}); err != nil {
+	saved := settings.Load(s.configDir)
+	saved.Activity, saved.FirstSide, saved.Categories = activity, first, scope
+	if err := settings.Save(s.configDir, saved); err != nil {
 		fmt.Fprintf(os.Stderr, "vimcards: could not save settings: %v\n", err)
 	}
 

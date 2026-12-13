@@ -66,7 +66,10 @@ func TestLoadSeedsTheVimPackOnFirstRun(t *testing.T) {
 	if len(loaded.Deck) != len(shipped.Cards) {
 		t.Errorf("Deck has %d cards, want the shipped vim Pack's %d", len(loaded.Deck), len(shipped.Cards))
 	}
-	wantPacks := []PackInfo{{Name: "vim", Layer: core.LayerBase, Cards: len(shipped.Cards)}}
+	wantPacks := []PackInfo{
+		{Name: "vim", Layer: core.LayerBase, State: PackEnabled, Cards: len(shipped.Cards)},
+		{Name: "lazyvim", Layer: core.LayerShipped, State: PackAvailable, Cards: shippedCardCount(t, "lazyvim")},
+	}
 	if !slices.Equal(loaded.Packs, wantPacks) {
 		t.Errorf("Packs = %+v, want %+v", loaded.Packs, wantPacks)
 	}
@@ -130,7 +133,10 @@ func TestLoadMovesALegacyDeckFileToBecomeTheVimPack(t *testing.T) {
 	if len(loaded.Deck) != 1 || loaded.Deck[0].Description != "My own card" || loaded.Deck[0].Pack != "vim" {
 		t.Errorf("Deck has %d cards, want the legacy deck's one card, from the vim Pack", len(loaded.Deck))
 	}
-	wantPacks := []PackInfo{{Name: "vim", Layer: core.LayerBase, Cards: 1}}
+	wantPacks := []PackInfo{
+		{Name: "vim", Layer: core.LayerBase, State: PackEnabled, Cards: 1},
+		{Name: "lazyvim", Layer: core.LayerShipped, State: PackAvailable, Cards: shippedCardCount(t, "lazyvim")},
+	}
 	if !slices.Equal(loaded.Packs, wantPacks) {
 		t.Errorf("Packs = %+v, want %+v", loaded.Packs, wantPacks)
 	}
@@ -225,8 +231,9 @@ cards:
 	}
 
 	wantPacks := []PackInfo{
-		{Name: "vim", Layer: core.LayerBase, Cards: 3},
-		{Name: "mine", Layer: core.LayerOwn, Cards: 1},
+		{Name: "vim", Layer: core.LayerBase, State: PackEnabled, Cards: 3},
+		{Name: "lazyvim", Layer: core.LayerShipped, State: PackAvailable, Cards: shippedCardCount(t, "lazyvim")},
+		{Name: "mine", Layer: core.LayerOwn, State: PackEnabled, Cards: 1},
 	}
 	if !slices.Equal(loaded.Packs, wantPacks) {
 		t.Errorf("Packs = %+v, want %+v", loaded.Packs, wantPacks)
@@ -260,9 +267,10 @@ func TestLoadListsOwnPacksByNameAndIgnoresFilesThatAreNotPacks(t *testing.T) {
 		t.Fatalf("Load returned error: %v", err)
 	}
 	wantPacks := []PackInfo{
-		{Name: "vim", Layer: core.LayerBase, Cards: 1},
-		{Name: "alpha", Layer: core.LayerOwn, Cards: 1},
-		{Name: "zed", Layer: core.LayerOwn, Cards: 1},
+		{Name: "vim", Layer: core.LayerBase, State: PackEnabled, Cards: 1},
+		{Name: "lazyvim", Layer: core.LayerShipped, State: PackAvailable, Cards: shippedCardCount(t, "lazyvim")},
+		{Name: "alpha", Layer: core.LayerOwn, State: PackEnabled, Cards: 1},
+		{Name: "zed", Layer: core.LayerOwn, State: PackEnabled, Cards: 1},
 	}
 	if !slices.Equal(loaded.Packs, wantPacks) {
 		t.Errorf("Packs = %+v, want %+v", loaded.Packs, wantPacks)

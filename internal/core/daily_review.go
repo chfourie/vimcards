@@ -39,7 +39,7 @@ func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src ra
 		r.queue[i], r.queue[j] = r.queue[j], r.queue[i]
 	})
 
-	r.dealNewCards(max(0, ration-r.progress.introducedOn(today)))
+	r.dealNewCards(rationLeft(deck, r.progress, today, ration))
 	return r
 }
 

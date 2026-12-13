@@ -14,10 +14,9 @@ type Gauge struct {
 // Summarize returns the Gauge for the Daily Review that would start today
 // over deck with the given Ration.
 func Summarize(deck Deck, progress Progress, today Date, ration int) Gauge {
-	rationLeft := max(0, ration-progress.introducedOn(today))
 	g := Gauge{
 		Due: len(dueCards(deck, progress, today)),
-		New: len(newCardsToIntroduce(deck, progress, rationLeft)),
+		New: len(newCardsToIntroduce(deck, progress, rationLeft(deck, progress, today, ration))),
 	}
 	for _, card := range deck {
 		if effectiveTier(card) != TierEssential {

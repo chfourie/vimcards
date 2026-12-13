@@ -440,3 +440,14 @@ func TestDailyReviewAcrossSeveralDays(t *testing.T) {
 		t.Errorf("day 5 dealt %v, want nothing", keysOf(dealt))
 	}
 }
+
+func TestProgressForCardsNoLongerInTheDeckUsesNoneOfTodaysRation(t *testing.T) {
+	deck := testDeck(40)
+	_, progress := reviewOn(t, deck, Progress{}, day1)
+
+	dealt, _ := reviewOn(t, deck[testRation:], progress, day1)
+
+	if want := deckKeys(deck[testRation : 2*testRation]); !slices.Equal(keysOf(dealt), want) {
+		t.Errorf("with today's New cards gone from the Deck, dealt %v, want a whole Ration %v", keysOf(dealt), want)
+	}
+}

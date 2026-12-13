@@ -79,3 +79,12 @@ func TestGaugeMatchesWhatTheDailyReviewDeals(t *testing.T) {
 		t.Errorf("gauge = %+v, but the review dealt %d Due and %d New", gauge, len(dealt)-newDealt, newDealt)
 	}
 }
+
+func TestGaugeNewIgnoresCardsIntroducedTodayThatAreNoLongerInTheDeck(t *testing.T) {
+	deck := testDeck(40)
+	_, progress := reviewOn(t, deck, Progress{}, day1)
+
+	if got := Summarize(deck[testRation:], progress, day1, testRation).New; got != testRation {
+		t.Errorf("New with today's New cards gone from the Deck = %d, want the whole Ration of %d", got, testRation)
+	}
+}

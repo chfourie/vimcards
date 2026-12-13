@@ -29,14 +29,17 @@ func (p Progress) clone() Progress {
 	return maps.Clone(p)
 }
 
-func (p Progress) introducedOn(day Date) int {
-	count := 0
-	for _, card := range p {
-		if card.Introduced == day {
-			count++
+// rationLeft is how many New cards are still to be introduced today: the
+// Ration less the cards of deck introduced today. Progress for cards no
+// longer in the Deck uses none of it.
+func rationLeft(deck Deck, progress Progress, today Date, ration int) int {
+	introduced := 0
+	for _, card := range deck {
+		if p, reviewed := progress[card.Identity()]; reviewed && p.Introduced == today {
+			introduced++
 		}
 	}
-	return count
+	return max(0, ration-introduced)
 }
 
 // graded applies a card's first answer of the day: got it moves the card up

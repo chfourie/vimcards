@@ -110,7 +110,7 @@ screen:
 | Key | What it does |
 |---|---|
 | `enter` | Resume the card, with the keys typed so far kept |
-| `f` | Flip this card and grade it yourself |
+| `f` | Flip this card and grade it yourself (Endless Mode has no grading) |
 | `?` | Help |
 | `esc` | Leave the drill |
 | `q` | Quit vimcards |

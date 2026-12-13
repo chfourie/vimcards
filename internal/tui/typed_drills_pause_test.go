@@ -183,6 +183,25 @@ func TestPausingEndlessModeResumesFlipsOrLeaves(t *testing.T) {
 	}
 }
 
+func TestThePauseScreenSpeaksOfGradingOnlyInADrillThatGrades(t *testing.T) {
+	review, _ := pulledDailyReview()
+	todaysKeys, _ := todaysKeysScreen(t, nil)
+	graded := map[string]Screen{
+		"a Deck Run":       send(typedDeckRun(findFiles), "ctrl+c"),
+		"a Daily Review":   send(review, "ctrl+c"),
+		"a practice round": send(todaysKeys, practiseTodaysKeysKey, "ctrl+c"),
+	}
+	for name, paused := range graded {
+		t.Run(name, func(t *testing.T) {
+			shows(t, paused, "paused", "this card is not graded", "flip this card and grade it yourself")
+		})
+	}
+
+	endless := send(endlessScreen(core.FirstSideDescription, findFiles), "ctrl+c")
+	shows(t, endless, "paused", "resume this card", "flip this card", "leave the drill")
+	hides(t, endless, "grade")
+}
+
 func TestHelpOfEndlessModeCoversTypedAnswersFromPauseAndFromTheAnswerScreen(t *testing.T) {
 	helps := map[string]Screen{
 		"opened from pause":             send(endlessScreen(core.FirstSideDescription, findFiles), "ctrl+c", "?"),

@@ -134,6 +134,10 @@ func (r *DeckRun) retireOrRequeue(gotIt bool) {
 	r.deal()
 }
 
+// SelfGrades reports whether the user Self-grades the cards that are
+// flipped: a Deck Run does.
+func (r *DeckRun) SelfGrades() bool { return true }
+
 // Done reports whether every card in the run has been got once.
 func (r *DeckRun) Done() bool { return len(r.queue) == 0 }
 

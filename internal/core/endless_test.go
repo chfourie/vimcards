@@ -137,3 +137,18 @@ func TestEndlessRunFirstSideRandomVariesForRepeatedSingleCard(t *testing.T) {
 		t.Fatalf("single repeated card should get a fresh random side per deal, got sides: %v", sides)
 	}
 }
+
+func TestEveryDrillButEndlessModeSelfGrades(t *testing.T) {
+	deck := testDeck(3)
+	run := NewDeckRun(deck, rand.NewPCG(1, 2), FirstSideDescription, AnswerType)
+	review := NewDailyReview(deck, Progress{}, NewDate(2026, 3, 1), testRation, AnswerType, rand.NewPCG(1, 2))
+	review.PullNextRation()
+	endless := NewEndlessRun(deck, rand.NewPCG(1, 2), FirstSideDescription, AnswerType)
+
+	if !run.SelfGrades() || !review.SelfGrades() || !review.PracticeTodaysKeys().SelfGrades() {
+		t.Error("a Deck Run, a Daily Review and a practice round Self-grade the cards that are flipped")
+	}
+	if endless.SelfGrades() {
+		t.Error("Endless Mode has no grading")
+	}
+}

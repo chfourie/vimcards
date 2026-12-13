@@ -176,6 +176,10 @@ func (r *DailyReview) recordFirstAnswerOfTheDay(id Identity, gotIt bool) {
 	r.progress[id] = graded(before, reviewed, gotIt, r.today)
 }
 
+// SelfGrades reports whether the user Self-grades the cards that are
+// flipped: a Daily Review does.
+func (r *DailyReview) SelfGrades() bool { return true }
+
 func (r *DailyReview) Done() bool { return len(r.queue) == 0 }
 
 // Remaining counts the cards still to be got, re-queued ones included.

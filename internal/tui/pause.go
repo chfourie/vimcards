@@ -32,6 +32,7 @@ type pausableDrill interface {
 	typedDrill
 	AnswerByFlipping()
 	Flip()
+	SelfGrades() bool
 }
 
 func (p pauseScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
@@ -75,22 +76,33 @@ func (p pauseScreen) passOn(msg tea.Msg) (Screen, tea.Cmd) {
 	return p, cmd
 }
 
-var pauseBindings = []binding{
-	{"enter", "resume this card, the keys typed so far kept"},
-	{"f", "flip this card and grade it yourself"},
-	{"?", "help"},
-	{"esc", "leave the drill"},
-	{"q", "quit vimcards"},
+// pauseBindings are the pause screen's keys, worded for a drill that
+// Self-grades the card it flips or for one that grades nothing.
+func pauseBindings(selfGrades bool) []binding {
+	flip := "flip this card"
+	if selfGrades {
+		flip += " and grade it yourself"
+	}
+	return []binding{
+		{"enter", "resume this card, the keys typed so far kept"},
+		{"f", flip},
+		{"?", "help"},
+		{"esc", "leave the drill"},
+		{"q", "quit vimcards"},
+	}
 }
 
-func pauseView() string {
-	rows := []string{titleStyle.Render("paused") + dimStyle.Render("  ·  this card is not graded"), ""}
-	rows = append(rows, bindingRows(pauseBindings)...)
+func pauseView(selfGrades bool) string {
+	title := titleStyle.Render("paused")
+	if selfGrades {
+		title += dimStyle.Render("  ·  this card is not graded")
+	}
+	rows := append([]string{title, ""}, bindingRows(pauseBindings(selfGrades))...)
 	return helpBoxStyle.Render(lipgloss.JoinVertical(lipgloss.Left, rows...))
 }
 
 func (p pauseScreen) View() string {
-	view := pauseView()
+	view := pauseView(p.drill.SelfGrades())
 	if p.showHelp {
 		view = p.paused.helpOverlay()
 	}

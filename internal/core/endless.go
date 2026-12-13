@@ -95,3 +95,7 @@ func (r *EndlessRun) TypeKey(key string) Outcome {
 // unless the deck holds only one card. There is no grading: Endless Mode has
 // no notion of got-it or missed-it.
 func (r *EndlessRun) Advance() { r.deal() }
+
+// SelfGrades reports whether the user Self-grades the cards that are
+// flipped: Endless Mode has no grading.
+func (r *EndlessRun) SelfGrades() bool { return false }

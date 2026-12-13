@@ -122,10 +122,8 @@ func (m DailyReviewModel) leave() (Screen, tea.Cmd) {
 func (m DailyReviewModel) View() string {
 	var view string
 	switch {
-	case m.showHelp && m.review.Done():
-		view = helpView("Today's keys", m.todaysKeysBindings())
 	case m.showHelp:
-		view = helpView("Daily Review", withLeave(deckRunBindings, m.parent != nil))
+		view = m.helpOverlay()
 	case m.review.Done():
 		view = m.todaysKeysView()
 	default:
@@ -135,6 +133,15 @@ func (m DailyReviewModel) View() string {
 		return view
 	}
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
+}
+
+func (m DailyReviewModel) windowSize() (width, height int) { return m.width, m.height }
+
+func (m DailyReviewModel) helpOverlay() string {
+	if m.review.Done() {
+		return helpView("Today's keys", m.todaysKeysBindings())
+	}
+	return helpView("Daily Review", withLeave(withTypedAnswers(m.review, deckRunBindings), m.parent != nil))
 }
 
 func (m DailyReviewModel) header() string {

@@ -46,10 +46,7 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case "q", "ctrl+c":
 			return m, tea.Quit
 		case "esc":
-			if m.parent != nil {
-				return m.parent, nil
-			}
-			return m, tea.Quit
+			return m.leave()
 		case "?":
 			m.showHelp = true
 		case "space", "enter":
@@ -63,10 +60,25 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	return m, nil
 }
 
+// leave backs out of the drill: to the menu it was started from, otherwise
+// quitting the program.
+func (m EndlessModel) leave() (Screen, tea.Cmd) {
+	if m.parent != nil {
+		return m.parent, nil
+	}
+	return m, tea.Quit
+}
+
+func (m EndlessModel) windowSize() (width, height int) { return m.width, m.height }
+
+func (m EndlessModel) helpOverlay() string {
+	return helpView("Endless Mode", withLeave(withTypedAnswers(m.run, endlessBindings), m.parent != nil))
+}
+
 func (m EndlessModel) View() string {
 	var view string
 	if m.showHelp {
-		view = helpView("Endless Mode", withLeave(endlessBindings, m.parent != nil))
+		view = m.helpOverlay()
 	} else {
 		view = m.cardView()
 	}

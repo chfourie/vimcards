@@ -159,7 +159,7 @@ func main() {
 		saveLastUsed(configDir, chosen)
 		switch chosen.Activity {
 		case core.ActivityDailyReview:
-			review, err := tui.StartDailyReview(d, dailyIO, core.DefaultRation, src)
+			review, err := tui.StartDailyReview(d, dailyIO, chosen.Ration, src)
 			if err != nil {
 				fail(err)
 			}
@@ -181,11 +181,12 @@ func main() {
 		model = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Layout,
 			lastUsed.Categories,
 			func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string) {
-				// Reread so what the Packs screen saved meanwhile is kept.
-				s := settings.Load(configDir)
-				s.Activity, s.FirstSide, s.Layout, s.Categories = activity, first, layout, scope
-				saveLastUsed(configDir, s)
-			}).WithDailyReview(dailyIO, core.DefaultRation).WithPacks(configDir)
+				updateLastUsed(configDir, func(s *settings.Settings) {
+					s.Activity, s.FirstSide, s.Layout, s.Categories = activity, first, layout, scope
+				})
+			}).WithDailyReview(dailyIO, lastUsed.Ration, func(ration int) {
+			updateLastUsed(configDir, func(s *settings.Settings) { s.Ration = ration })
+		}).WithPacks(configDir)
 	}
 
 	program := tea.NewProgram(model, tea.WithAltScreen())
@@ -217,6 +218,14 @@ func saveLastUsed(configDir string, s settings.Settings) {
 	if err := settings.Save(configDir, s); err != nil {
 		fmt.Fprintf(os.Stderr, "vimcards: could not save settings: %v\n", err)
 	}
+}
+
+// updateLastUsed rereads the settings file before applying update and saving,
+// so settings the Packs screen saved meanwhile (the disabled Packs) are kept.
+func updateLastUsed(configDir string, update func(*settings.Settings)) {
+	s := settings.Load(configDir)
+	update(&s)
+	saveLastUsed(configDir, s)
 }
 
 func fail(err error) {

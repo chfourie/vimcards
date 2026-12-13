@@ -40,6 +40,7 @@ func TestSaveThenLoadRoundTripsLastUsedSettings(t *testing.T) {
 		FirstSide:  core.FirstSideRandom,
 		Layout:     core.LayoutFlat,
 		Categories: []string{"visual mode", "windows/panes"},
+		Ration:     20,
 	}
 	if err := Save(dir, saved); err != nil {
 		t.Fatalf("Save returned error: %v", err)
@@ -56,6 +57,7 @@ func TestSaveThenLoadRoundTripsReferenceActivity(t *testing.T) {
 		FirstSide:  core.FirstSideDescription,
 		Layout:     core.LayoutTwoPane,
 		Categories: []string{"motions"},
+		Ration:     5,
 	}
 	if err := Save(dir, saved); err != nil {
 		t.Fatalf("Save returned error: %v", err)
@@ -72,6 +74,7 @@ func TestSaveThenLoadRoundTripsDailyReviewActivity(t *testing.T) {
 		FirstSide:  core.FirstSideKeys,
 		Layout:     core.LayoutFlat,
 		Categories: []string{"motions"},
+		Ration:     50,
 	}
 	if err := Save(dir, saved); err != nil {
 		t.Fatalf("Save returned error: %v", err)
@@ -231,6 +234,59 @@ func TestScopeWithinDegradesToWholeDeckWhenNothingSurvives(t *testing.T) {
 func TestScopeWithinEmptyScopeStaysWholeDeck(t *testing.T) {
 	if got := (Settings{}).ScopeWithin([]string{"marks"}); got != nil {
 		t.Errorf("ScopeWithin = %v, want nil (whole deck)", got)
+	}
+}
+
+func TestDefaultRationIsFifteen(t *testing.T) {
+	if got := Default().Ration; got != 15 {
+		t.Errorf("default Ration = %d, want 15", got)
+	}
+}
+
+func TestSaveThenLoadRoundTripsTheRation(t *testing.T) {
+	dir := t.TempDir()
+	saved := Default()
+	saved.Ration = 35
+	if err := Save(dir, saved); err != nil {
+		t.Fatalf("Save returned error: %v", err)
+	}
+	if got := Load(dir); got.Ration != 35 {
+		t.Errorf("Load after Save Ration = %d, want 35", got.Ration)
+	}
+}
+
+func TestLoadGivesTheDefaultRationToASettingsFileWrittenBeforeIt(t *testing.T) {
+	dir := t.TempDir()
+	src := "activity: endless\nfirst-side: keys\nlayout: two-pane\ncategories:\n  - marks\n"
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	want := Settings{
+		Activity:   core.ActivityEndless,
+		FirstSide:  core.FirstSideKeys,
+		Layout:     core.LayoutTwoPane,
+		Categories: []string{"marks"},
+		Ration:     15,
+	}
+	if got := Load(dir); !reflect.DeepEqual(got, want) {
+		t.Errorf("Load of a pre-Ration file = %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadDegradesAnInvalidRationToTheDefault(t *testing.T) {
+	for _, ration := range []string{"0", "3", "55", "-5", "12", "lots"} {
+		dir := t.TempDir()
+		src := "first-side: keys\nration: " + ration + "\n"
+		if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+			t.Fatalf("setup: %v", err)
+		}
+		s := Load(dir)
+		if s.Ration != 15 {
+			t.Errorf("ration %s should degrade to 15, got %d", ration, s.Ration)
+		}
+		if s.FirstSide != core.FirstSideKeys {
+			t.Errorf("ration %s: valid first side should survive, got %q", ration, s.FirstSide)
+		}
 	}
 }
 

@@ -194,12 +194,12 @@ func (m *PacksModel) toggle() {
 	m.reload()
 }
 
-// leave returns to the menu with the last good Deck, so its categories and
-// counts reflect what changed here.
+// leave returns to the menu with the last good Deck, so its categories,
+// counts and gauge reflect what changed here.
 func (m PacksModel) leave() (tea.Model, tea.Cmd) {
 	parent := m.parent.withDeck(m.deck)
 	parent.width, parent.height = m.width, m.height
-	return parent, nil
+	return backToMenu(parent)
 }
 
 // editorCommand opens path in $EDITOR, which may carry arguments (e.g.

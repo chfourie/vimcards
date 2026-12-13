@@ -82,8 +82,10 @@ type Model struct {
 	width, height int
 }
 
-// New returns a TUI model driving the given Deck Run.
+// New returns a TUI model driving the given Deck Run. The terminal hears the
+// keys the user presses, so the run takes Typed answers.
 func New(run *core.DeckRun) Model {
+	run.TakeTypedAnswers()
 	return Model{run: run, name: "Deck Run", parentName: "the menu"}
 }
 
@@ -121,6 +123,9 @@ func (m Model) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			}
 			return m, nil
 		}
+		if onTypingScreen(m.run) {
+			return typingScreenKey(m, m.run, msg)
+		}
 		switch controlKey(msg) {
 		case "q", "ctrl+c":
 			return m, tea.Quit
@@ -132,6 +137,8 @@ func (m Model) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			switch {
 			case m.run.Done():
 				return m.leave()
+			case onAnswerScreen(m.run):
+				m.run.Next()
 			case !m.run.Flipped():
 				m.run.Flip()
 			}
@@ -199,6 +206,9 @@ func (m Model) cardView() string {
 		hint = keyHint("space/enter", "flip") + faintStyle.Render("   ·   ") +
 			keyHint("?", "help") + faintStyle.Render("   ·   ") +
 			leaveHintTo(m.backTo())
+	}
+	if typedFace, typedHint, typed := typedAnswerCard(m.run, card, m.backTo()); typed {
+		face, hint = typedFace, typedHint
 	}
 
 	progress := dimStyle.Render("card ") +

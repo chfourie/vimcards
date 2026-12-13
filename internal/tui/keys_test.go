@@ -2,6 +2,7 @@ package tui
 
 import (
 	"math/rand/v2"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -24,6 +25,27 @@ func dailyReviewCard(parent Screen) DailyReviewModel {
 	m := NewDailyReview(review, func(core.Progress) error { return nil })
 	m.parent = parent
 	return send(m, pullNextRationKey).(DailyReviewModel)
+}
+
+// answered is deckRun on the answer screen of its first card, after a wrong
+// key: no card of the sample decks has z in its keys.
+func answered(deckRun Screen) Screen { return send(deckRun, "z") }
+
+// typedThrough is deckRun with every card answered by typing its keys and
+// moved on from, leaving the run finished. The sample decks' keys are plain
+// characters.
+func typedThrough(t *testing.T, deckRun Screen) Screen {
+	t.Helper()
+	run := deckRun.(Model).run
+	for cards := 0; !run.Done(); cards++ {
+		if cards > 100 {
+			t.Fatal("typing every card's keys never finished the Deck Run")
+		}
+		card, _ := run.Current()
+		deckRun = send(deckRun, strings.Split(card.Keys, "")...)
+		deckRun = send(deckRun, " ")
+	}
+	return deckRun
 }
 
 // outcome is where one key press left the TUI.
@@ -72,7 +94,8 @@ func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
 		m, _ := samplePacks(t)
 		return m
 	}
-	directRun := New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideDescription))
+	directRun := answered(New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideDescription)))
+	keysFirstRun := New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys))
 	directEndless := NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideDescription))
 	helpCloses := func(o outcome) bool { return !o.showsHelp() }
 
@@ -84,8 +107,9 @@ func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
 	}{
 		{"the menu", menu(core.ActivityDeckRun), "quits", outcome.quits},
 		{"the menu's help", send(menu(core.ActivityDeckRun), "?"), "closes help", helpCloses},
-		{"a Deck Run from the menu", send(menu(core.ActivityDeckRun), "enter"), "returns to the menu", outcome.showsMenu},
-		{"a Deck Run launched directly", directRun, "quits", outcome.quits},
+		{"a Deck Run's answer screen from the menu", answered(send(menu(core.ActivityDeckRun), "enter")), "returns to the menu", outcome.showsMenu},
+		{"a Deck Run's answer screen launched directly", directRun, "quits", outcome.quits},
+		{"a keys-first Deck Run launched directly", keysFirstRun, "quits", outcome.quits},
 		{"a Deck Run's help", send(directRun, "?"), "closes help", helpCloses},
 		{"Endless Mode from the menu", send(menu(core.ActivityEndless), "enter"), "returns to the menu", outcome.showsMenu},
 		{"Endless Mode launched directly", directEndless, "quits", outcome.quits},
@@ -126,6 +150,9 @@ func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
 func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
 	menu := func(activity core.Activity) Screen { return sampleMenu(activity) }
 	deckRun := func() Screen { return send(menu(core.ActivityDeckRun), "enter") }
+	keysFirstRun := func() Screen {
+		return New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys))
+	}
 	endless := func() Screen { return send(menu(core.ActivityEndless), "enter") }
 	helpCloses := func(o outcome) bool { return !o.showsHelp() }
 
@@ -140,11 +167,17 @@ func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
 			return ok
 		}},
 		{"the menu's help", func() Screen { return send(menu(core.ActivityDeckRun), "?") }, "closes help", helpCloses},
-		{"a Deck Run", deckRun, "flips the card", func(o outcome) bool {
+		{"a keys-first Deck Run", keysFirstRun, "flips the card", func(o outcome) bool {
 			return o.screen.(Model).run.Flipped()
 		}},
-		{"a finished Deck Run", func() Screen { return send(deckRun(), " ", "y", " ", "y") }, "returns to the menu", outcome.showsMenu},
-		{"a Deck Run's help", func() Screen { return send(deckRun(), "?") }, "closes help", helpCloses},
+		{"a Deck Run's answer screen", func() Screen { return answered(deckRun()) }, "moves on to the next card", func(o outcome) bool {
+			run := o.screen.(Model).run
+			return run.Requeued() == 1 && onTypingScreen(run)
+		}},
+		{"a finished Deck Run", func() Screen { return typedThrough(t, deckRun()) }, "returns to the menu", outcome.showsMenu},
+		{"a Deck Run's help", func() Screen { return send(answered(deckRun()), "?") }, "closes help", func(o outcome) bool {
+			return !o.showsHelp() && onAnswerScreen(o.screen.(Model).run)
+		}},
 		{"Endless Mode", endless, "flips the card", func(o outcome) bool {
 			return o.screen.(EndlessModel).run.Flipped()
 		}},
@@ -185,16 +218,18 @@ func TestCtrlCQuitsFromEveryScreen(t *testing.T) {
 	packs, _ := samplePacks(t)
 
 	screens := map[string]Screen{
-		"the menu":                  menu,
-		"a Deck Run":                send(menu, "enter"),
-		"Endless Mode":              send(sampleMenu(core.ActivityEndless), "enter"),
-		"a Daily Review":            dailyReviewCard(menu),
-		"Today's keys":              todaysKeys,
-		"a practice round":          send(todaysKeys, practiseTodaysKeysKey),
-		"the Reference":             sampleRef(menu),
-		"the Packs screen":          packs,
-		"a Reference search":        send(sampleRef(menu), "/", "d"),
-		"a Pack reset confirmation": send(packs, "R"),
+		"the menu":                   menu,
+		"a Deck Run's typing screen": send(menu, "enter"),
+		"a Deck Run's answer screen": answered(send(menu, "enter")),
+		"a keys-first Deck Run":      New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys)),
+		"Endless Mode":               send(sampleMenu(core.ActivityEndless), "enter"),
+		"a Daily Review":             dailyReviewCard(menu),
+		"Today's keys":               todaysKeys,
+		"a practice round":           send(todaysKeys, practiseTodaysKeysKey),
+		"the Reference":              sampleRef(menu),
+		"the Packs screen":           packs,
+		"a Reference search":         send(sampleRef(menu), "/", "d"),
+		"a Pack reset confirmation":  send(packs, "R"),
 	}
 	for name, screen := range screens {
 		if !press(screen, "ctrl+c").quits() {

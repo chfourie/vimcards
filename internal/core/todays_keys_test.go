@@ -155,3 +155,23 @@ func TestCaughtUpOnALaterDayWhenEverythingIsReviewedAndNothingIsDue(t *testing.T
 		t.Errorf("NextDue() = %v, %v, want %v", next, ok, march(3))
 	}
 }
+
+func TestTodaysKeysAndThePulledRationFollowTheIntroductionOrderByTierAndPack(t *testing.T) {
+	deck := assembled(t,
+		pack("vim", LayerBase, tieredCards("vr", TierRare, 2), tieredCards("ve", TierEssential, 2)),
+		pack("lazyvim", LayerShipped, tieredCards("le", TierEssential, 2), tieredCards("lu", TierUseful, 2)),
+	)
+	r := NewDailyReview(deck, Progress{}, day1, 4, rand.NewPCG(1, 2))
+	review(t, r)
+
+	r.PullNextRation()
+	pulled := keysOf(review(t, r))
+
+	if want := []string{"lu1", "lu2", "vr1", "vr2"}; !slices.Equal(pulled, want) {
+		t.Errorf("pulled Ration dealt %v, want %v", pulled, want)
+	}
+	want := []string{"ve1", "ve2", "le1", "le2", "lu1", "lu2", "vr1", "vr2"}
+	if got := deckKeys(TodaysKeys(deck, r.Progress(), day1)); !slices.Equal(got, want) {
+		t.Errorf("TodaysKeys = %v, want %v", got, want)
+	}
+}

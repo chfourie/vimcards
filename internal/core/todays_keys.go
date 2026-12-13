@@ -11,7 +11,7 @@ func TodaysKeys(deck Deck, progress Progress, today Date) Deck {
 		}
 	}
 	var keys Deck
-	for _, card := range newCardsInIntroductionOrder(deck, beforeToday) {
+	for _, card := range newCardsToIntroduce(deck, beforeToday, len(deck)) {
 		if p, reviewed := progress[card.Identity()]; reviewed && p.Introduced == today {
 			keys = append(keys, card)
 		}

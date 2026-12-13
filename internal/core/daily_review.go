@@ -52,8 +52,7 @@ func (r *DailyReview) PullNextRation() {
 }
 
 func (r *DailyReview) dealNewCards(n int) {
-	newCards := newCardsInIntroductionOrder(r.deck, r.progress)
-	for _, card := range newCards[:min(n, len(newCards))] {
+	for _, card := range newCardsToIntroduce(r.deck, r.progress, n) {
 		r.isNew[card.Identity()] = true
 		r.queue = append(r.queue, card)
 	}
@@ -67,18 +66,6 @@ func dueCards(deck Deck, progress Progress, today Date) []Card {
 		}
 	}
 	return due
-}
-
-// newCardsInIntroductionOrder lists every New card of deck in the order the
-// Daily Review introduces them: Deck order.
-func newCardsInIntroductionOrder(deck Deck, progress Progress) []Card {
-	var newCards []Card
-	for _, card := range deck {
-		if _, reviewed := progress[card.Identity()]; !reviewed {
-			newCards = append(newCards, card)
-		}
-	}
-	return newCards
 }
 
 func (r *DailyReview) Current() (card Card, ok bool) {
@@ -148,7 +135,7 @@ func (r *DailyReview) TodaysKeys() Deck { return TodaysKeys(r.deck, r.progress, 
 // CaughtUp reports a finished review with no New cards left in the Deck to
 // pull: there is nothing to do until NextDue.
 func (r *DailyReview) CaughtUp() bool {
-	return r.Done() && len(newCardsInIntroductionOrder(r.deck, r.progress)) == 0
+	return r.Done() && len(newCardsToIntroduce(r.deck, r.progress, 1)) == 0
 }
 
 // NextDue is the earliest Due date among the Deck's reviewed cards; ok is

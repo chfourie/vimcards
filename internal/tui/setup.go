@@ -28,11 +28,14 @@ var (
 )
 
 var (
-	activityOptions = []core.Activity{core.ActivityDeckRun, core.ActivityEndless, core.ActivityReference}
-	activityLabels  = map[core.Activity]string{
-		core.ActivityDeckRun:   "Deck Run",
-		core.ActivityEndless:   "Endless Mode",
-		core.ActivityReference: "Reference",
+	activityOptions = []core.Activity{
+		core.ActivityDeckRun, core.ActivityEndless, core.ActivityDailyReview, core.ActivityReference,
+	}
+	activityLabels = map[core.Activity]string{
+		core.ActivityDeckRun:     "Deck Run",
+		core.ActivityEndless:     "Endless Mode",
+		core.ActivityDailyReview: "Daily Review",
+		core.ActivityReference:   "Reference",
 	}
 	firstSideOptions = []core.FirstSide{core.FirstSideDescription, core.FirstSideKeys, core.FirstSideRandom}
 )
@@ -47,6 +50,9 @@ type SetupModel struct {
 	deck    core.Deck
 	src     rand.Source
 	onStart func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string)
+
+	dailyIO DailyReviewIO
+	ration  int
 
 	activity core.Activity
 	first    core.FirstSide
@@ -101,6 +107,14 @@ func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first cor
 		activity: activity, first: first, layout: layout,
 		cats: cats, counts: counts, selected: selected,
 	}
+}
+
+// WithDailyReview makes the Daily Review startable from the menu: dailyIO
+// supplies today's date and the stored Progress, and ration is how many New
+// cards a day's review introduces.
+func (m SetupModel) WithDailyReview(dailyIO DailyReviewIO, ration int) SetupModel {
+	m.dailyIO, m.ration = dailyIO, ration
+	return m
 }
 
 func (m SetupModel) Init() tea.Cmd { return nil }
@@ -216,6 +230,10 @@ func (m *SetupModel) toggleAll() {
 // onStart and swaps in the drill model for the selected activity, scoped per
 // the category selection.
 func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
+	if m.activity == core.ActivityDailyReview {
+		return m.startDailyReview()
+	}
+
 	scope := m.scope()
 	if len(scope) == 0 && !m.allSelected() {
 		m.notice = "select at least one category to drill"
@@ -256,6 +274,29 @@ func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
 	drill.width, drill.height = m.width, m.height
 	drill.parent = m
 	return drill, nil
+}
+
+// startDailyReview swaps in today's Daily Review. It covers the whole deck
+// description side first, so the category selection and First side are not
+// consulted; they are still reported through onStart so they survive as the
+// drills' last-used settings.
+func (m SetupModel) startDailyReview() (tea.Model, tea.Cmd) {
+	if m.dailyIO.LoadProgress == nil {
+		m.notice = "the Daily Review is not available here"
+		return m, nil
+	}
+	review, err := StartDailyReview(m.deck, m.dailyIO, m.ration, m.src)
+	if err != nil {
+		m.notice = err.Error()
+		return m, nil
+	}
+
+	if m.onStart != nil {
+		m.onStart(m.activity, m.first, m.layout, m.scope())
+	}
+	review.width, review.height = m.width, m.height
+	review.parent = m
+	return review, nil
 }
 
 // scope is the category scope the current selection stands for: nil (the

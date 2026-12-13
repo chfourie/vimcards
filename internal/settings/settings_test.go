@@ -65,6 +65,32 @@ func TestSaveThenLoadRoundTripsReferenceActivity(t *testing.T) {
 	}
 }
 
+func TestSaveThenLoadRoundTripsDailyReviewActivity(t *testing.T) {
+	dir := t.TempDir()
+	saved := Settings{
+		Activity:   core.ActivityDailyReview,
+		FirstSide:  core.FirstSideKeys,
+		Layout:     core.LayoutFlat,
+		Categories: []string{"motions"},
+	}
+	if err := Save(dir, saved); err != nil {
+		t.Fatalf("Save returned error: %v", err)
+	}
+	if got := Load(dir); !reflect.DeepEqual(got, saved) {
+		t.Errorf("Load after Save = %+v, want %+v", got, saved)
+	}
+}
+
+func TestLoadReadsDailyReviewActivityFromAHandWrittenFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte("activity: daily-review\n"), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if s := Load(dir); s.Activity != core.ActivityDailyReview {
+		t.Errorf("activity = %q, want %q", s.Activity, core.ActivityDailyReview)
+	}
+}
+
 func TestSaveThenLoadRoundTripsReferenceLayout(t *testing.T) {
 	dir := t.TempDir()
 	for _, layout := range []core.Layout{core.LayoutFlat, core.LayoutTwoPane} {

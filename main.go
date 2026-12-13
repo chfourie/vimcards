@@ -1,7 +1,8 @@
 // vimcards is a flashcard drill tool for learning Vim & Neovim keys.
 // Running it with no flags opens the TUI setup menu, pre-filled from the
-// last-used settings; drill-configuring flags bypass the menu. The `web`
-// subcommand serves the browser frontend on localhost instead.
+// last-used settings; drill-configuring flags, -reference and -daily bypass
+// the menu. The `web` subcommand serves the browser frontend on localhost
+// instead.
 package main
 
 import (
@@ -9,11 +10,13 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/chfourie/vimcards/internal/core"
 	"github.com/chfourie/vimcards/internal/deck"
+	"github.com/chfourie/vimcards/internal/progress"
 	"github.com/chfourie/vimcards/internal/settings"
 	"github.com/chfourie/vimcards/internal/tui"
 	"github.com/chfourie/vimcards/internal/web"
@@ -46,6 +49,8 @@ func main() {
 		"run Endless Mode: a random card forever, with repeats, instead of a Deck Run")
 	referenceFlag := flag.Bool("reference", false,
 		"open the Reference (a read-only cheat sheet of the deck) instead of a drill, bypassing the setup menu; combine with -cat to scope it")
+	dailyFlag := flag.Bool("daily", false,
+		"open the Daily Review (every Due card plus the day's New cards) directly, bypassing the setup menu")
 	var catFlags categoryFlags
 	flag.Var(&catFlags, "cat",
 		"restrict the drill to a category; repeatable to union categories (default: last used)")
@@ -80,6 +85,22 @@ func main() {
 	flagged := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { flagged[f.Name] = true })
 
+	// The Daily Review takes no configuration: it always covers the whole
+	// Deck, description side first.
+	daily := flagged["daily"] && *dailyFlag
+	if daily {
+		for _, conflict := range []struct{ flag, why string }{
+			{"first", "the Daily Review always shows the description side first"},
+			{"endless", "-endless selects a drill, but the Daily Review is not a drill"},
+			{"reference", "each opens a different activity"},
+			{"cat", "the Daily Review always covers the whole Deck"},
+		} {
+			if flagged[conflict.flag] {
+				fail(fmt.Errorf("-daily cannot be combined with -%s: %s", conflict.flag, conflict.why))
+			}
+		}
+	}
+
 	// The Reference is a drill-free activity, so it contradicts the drill-only
 	// flags; a contradictory invocation fails fast rather than silently
 	// ignoring a flag.
@@ -111,6 +132,20 @@ func main() {
 	if flagged["cat"] {
 		chosen.Categories = catFlags
 	}
+	// Only -daily opens the Daily Review directly. Any other flag configures
+	// a drill or the Reference, so a last-used Daily Review gives way to the
+	// default drill rather than silently ignoring the flag.
+	if daily {
+		chosen.Activity = core.ActivityDailyReview
+	} else if chosen.Activity == core.ActivityDailyReview {
+		chosen.Activity = core.ActivityDeckRun
+	}
+
+	dailyIO := tui.DailyReviewIO{
+		Today:        func() core.Date { return core.DateOf(time.Now()) },
+		LoadProgress: func() (core.Progress, error) { return progress.Load(configDir) },
+		SaveProgress: func(p core.Progress) error { return progress.Save(configDir, p) },
+	}
 
 	src := rand.NewPCG(rand.Uint64(), rand.Uint64())
 
@@ -122,6 +157,12 @@ func main() {
 		}
 		saveLastUsed(configDir, chosen)
 		switch chosen.Activity {
+		case core.ActivityDailyReview:
+			review, err := tui.StartDailyReview(d, dailyIO, core.DefaultRation, src)
+			if err != nil {
+				fail(err)
+			}
+			model = review
 		case core.ActivityReference:
 			// Persist the layout whenever it is toggled inside the Reference,
 			// so it reopens the way it was left.
@@ -142,7 +183,7 @@ func main() {
 				saveLastUsed(configDir, settings.Settings{
 					Activity: activity, FirstSide: first, Layout: layout, Categories: scope,
 				})
-			})
+			}).WithDailyReview(dailyIO, core.DefaultRation)
 	}
 
 	program := tea.NewProgram(model, tea.WithAltScreen())

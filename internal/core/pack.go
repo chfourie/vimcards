@@ -58,9 +58,7 @@ func ParsePack(name string, layer Layer, data []byte) (Pack, error) {
 		if err := validateCard(c); err != nil {
 			return Pack{}, fmt.Errorf("card %d: %w", i+1, err)
 		}
-		if c.Tier == "" {
-			file.Cards[i].Tier = TierUseful
-		}
+		file.Cards[i].Tier = effectiveTier(c)
 	}
 	for i, h := range file.Hides {
 		if err := validateHide(h); err != nil {

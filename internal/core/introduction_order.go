@@ -83,10 +83,3 @@ func proportionalShares(sizes []int, slots int) []int {
 	}
 	return shares
 }
-
-func effectiveTier(card Card) Tier {
-	if card.Tier == "" {
-		return TierUseful
-	}
-	return card.Tier
-}

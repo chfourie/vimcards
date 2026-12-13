@@ -38,6 +38,14 @@ const (
 
 var validTiers = map[Tier]bool{TierEssential: true, TierUseful: true, TierRare: true}
 
+// effectiveTier is the card's Tier, useful for a card without one.
+func effectiveTier(card Card) Tier {
+	if card.Tier == "" {
+		return TierUseful
+	}
+	return card.Tier
+}
+
 // Card is a single learnable fact. The description side carries Mode and
 // Description; the keys side carries the canonical combination (Keys) and
 // any Alternates. Pack names the Pack an assembled Deck took the card from.

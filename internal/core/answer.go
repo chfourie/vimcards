@@ -12,7 +12,6 @@ const (
 	AnswerFlip Answer = "flip"
 )
 
-// DefaultAnswer is how cards are answered unless the user chooses otherwise.
 const DefaultAnswer = AnswerType
 
 // ParseAnswer validates an Answer setting from user input (e.g. a persisted

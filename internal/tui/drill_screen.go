@@ -51,7 +51,6 @@ const (
 	typedControl
 )
 
-// shared is the drillScreen embedded in a drill's Screen.
 func (d drillScreen) shared() drillScreen { return d }
 
 // endKey reports the control key pressed on the screen a drill that is done
@@ -112,8 +111,6 @@ func (d *drillScreen) keyControl(msg tea.KeyPressMsg) drillControl {
 	return noControl
 }
 
-// typingScreenKey handles a key press on the typing screen: the pause key
-// pauses, and every other key is the next key of the Typed answer.
 func (d drillScreen) typingScreenKey(msg tea.KeyPressMsg) drillControl {
 	switch key, ok := keyNotation(msg); {
 	case key == core.PauseKey:
@@ -169,8 +166,6 @@ func (d drillScreen) cardFace(card core.Card, backTo string) (face, hint string)
 	return face, hint + helpAndLeave
 }
 
-// help renders the drill's `?` overlay: the Screen's own bindings under the
-// help on Typed answers, where the drill takes them, and over how to leave.
 func (d drillScreen) help(title string, own []binding, backTo string) string {
 	return helpView(title, withLeaveTo(withTypedAnswers(d.drill, own), backTo))
 }

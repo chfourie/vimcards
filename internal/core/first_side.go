@@ -60,8 +60,6 @@ func (f FirstSide) fixed() (side Side, ok bool) {
 	}
 }
 
-// deals reports whether a drill with this First side ever deals a card on
-// side.
 func (f FirstSide) deals(side Side) bool {
 	fixed, ok := f.fixed()
 	return !ok || fixed == side

@@ -207,7 +207,6 @@ func TestACardFlippedInsteadStaysSoWhenTheTerminalTurnsOutToHaveTheProtocol(t *t
 // protocol reports.
 var protocolCards = map[string]bool{"<C-i>": true, "<A-j>": true, "<C-/>": true}
 
-// mixedDeck holds plain cards and protocolCards.
 func mixedDeck() Deck {
 	deck := testDeck(5)
 	for keys := range protocolCards {

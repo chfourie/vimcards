@@ -49,7 +49,6 @@ func NewDailyReview(deck Deck, progress Progress, today Date, ration int, answer
 	return r
 }
 
-// deal presents the card at the head of the queue, description side first.
 func (r *DailyReview) deal() {
 	if r.Done() {
 		r.showNothing()
@@ -135,8 +134,6 @@ func (r *DailyReview) Grade(gotIt bool) (tookEffect bool) {
 	return true
 }
 
-// retireOrRequeue takes the answered card off the head of the queue, back
-// onto its end after a miss, and deals the next one.
 func (r *DailyReview) retireOrRequeue(gotIt bool) {
 	card := r.queue[0]
 	r.queue = r.queue[1:]
@@ -156,8 +153,6 @@ func (r *DailyReview) recordFirstAnswerOfTheDay(id Identity, gotIt bool) {
 	r.progress[id] = graded(before, reviewed, gotIt, r.today)
 }
 
-// SelfGrades reports whether the user Self-grades the cards that are
-// flipped: a Daily Review does.
 func (r *DailyReview) SelfGrades() bool { return true }
 
 func (r *DailyReview) Done() bool { return len(r.queue) == 0 }

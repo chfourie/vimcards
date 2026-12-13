@@ -44,7 +44,6 @@ type heardTerminal struct {
 // keyboard protocol before its silence is taken to mean it lacks it.
 const terminalAnswerWait = 200 * time.Millisecond
 
-// terminalSilentMsg says terminalAnswerWait is over.
 type terminalSilentMsg struct{}
 
 // Run shows first in the terminal and returns when the user quits. It asks

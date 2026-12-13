@@ -18,7 +18,6 @@ const (
 	cardBorderWidth = 2
 )
 
-// adaptiveColor is a colour that follows the terminal's background.
 type adaptiveColor struct{ Light, Dark string }
 
 var darkBackground = true
@@ -82,7 +81,6 @@ type Model struct {
 	parentName string
 }
 
-// New returns a TUI model driving the given Deck Run.
 func New(run *core.DeckRun) Model {
 	return Model{drillScreen: drillScreen{drill: run}, run: run, name: "Deck Run", parentName: "the menu"}
 }
@@ -120,7 +118,6 @@ func (m Model) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	return follow(m, control)
 }
 
-// updateEnd handles the keys of the screen a finished run ends on.
 func (m Model) updateEnd(key string) (Screen, tea.Cmd) {
 	switch key {
 	case "q", "ctrl+c":

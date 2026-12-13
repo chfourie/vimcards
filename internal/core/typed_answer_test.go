@@ -13,7 +13,6 @@ func typedRun(cards ...Card) *DeckRun {
 	return typedRunIn(TerminalKitty, cards...)
 }
 
-// typedDrill is any drill that takes Typed answers.
 type typedDrill interface {
 	TypedAnswer() TypedAnswer
 	TypeKey(key string) Outcome

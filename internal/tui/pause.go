@@ -13,13 +13,11 @@ type pauseScreen struct {
 	showHelp bool
 }
 
-// pausableScreen is a drill's Screen, whose typing screen can be paused.
 type pausableScreen interface {
 	Screen
 	// leave backs out of the drill, as the screen's own esc does wherever
 	// esc is a control.
 	leave() (Screen, tea.Cmd)
-	// helpOverlay is the screen's `?` help.
 	helpOverlay() string
 	shared() drillScreen
 }

@@ -17,7 +17,6 @@ type EndlessModel struct {
 	parent Screen // the menu to return to on esc; nil when launched directly
 }
 
-// NewEndless returns a TUI model driving the given Endless Mode run.
 func NewEndless(run *core.EndlessRun) EndlessModel {
 	return EndlessModel{drillScreen: drillScreen{drill: run}, run: run}
 }
@@ -26,8 +25,6 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	return follow(m, m.control(msg))
 }
 
-// leave backs out of the drill: to the menu it was started from, otherwise
-// quitting the program.
 func (m EndlessModel) leave() (Screen, tea.Cmd) {
 	if m.parent != nil {
 		return m.parent, nil

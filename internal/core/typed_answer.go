@@ -45,7 +45,6 @@ type typedAnswering struct {
 	flipped bool
 }
 
-// showing is a card as it was dealt.
 type showing struct {
 	card Card
 	side Side
@@ -59,7 +58,6 @@ func (t *typedAnswering) show(card Card, side Side) {
 	t.answer, t.flipped = TypedAnswer{}, false
 }
 
-// showNothing is for a drill that has no card left to show.
 func (t *typedAnswering) showNothing() {
 	t.shown, t.matcher, t.answer, t.flipped = nil, nil, TypedAnswer{}, false
 }
@@ -80,8 +78,6 @@ func (t *typedAnswering) InTerminal(terminal Terminal) {
 	}
 }
 
-// Flipped reports whether the current card has been flipped to its other
-// side.
 func (t *typedAnswering) Flipped() bool { return t.flipped }
 
 // Flip reveals the current card's other side. A card answered by typing is
@@ -104,8 +100,6 @@ func (t *typedAnswering) FlipInstead() {
 	}
 }
 
-// visible is the side on show of a card dealt on side: its other side once
-// it is turned.
 func (t *typedAnswering) visible(dealt Side) Side {
 	if t.Turned() {
 		return dealt.other()

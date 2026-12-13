@@ -449,7 +449,6 @@ func (m SetupModel) allSelected() bool {
 	return true
 }
 
-// inScope is the cards the current selection would drill.
 func (m SetupModel) inScope() core.Deck {
 	if m.allSelected() {
 		return m.deck
@@ -527,8 +526,6 @@ func (m SetupModel) firstSideRow() string {
 	return m.fieldRow(firstSideItem, "First side", choices(firstSideOptions, m.first))
 }
 
-// answerRow renders the Answer field, dimmed and annotated for an Activity
-// with no cards to answer.
 func (m SetupModel) answerRow() string {
 	if !m.activity.UsesAnswer() {
 		return m.unusedFieldRow(answerItem, "Answer", unusedChoices(answerOptions))
@@ -554,8 +551,6 @@ func (m SetupModel) flipNote() string {
 	return dimStyle.Render("   (" + itoa(flip) + cards + " will flip in this terminal)")
 }
 
-// cardsToDrill is the cards the selected Activity would cover: the whole
-// Deck for the Daily Review, the cards in Scope for a drill.
 func (m SetupModel) cardsToDrill() core.Deck {
 	if !m.activity.UsesScope() {
 		return m.deck
@@ -563,14 +558,11 @@ func (m SetupModel) cardsToDrill() core.Deck {
 	return m.inScope()
 }
 
-// unusedFieldRow renders a choice field the selected Activity does not use:
-// dimmed and annotated with the Activity that ignores it.
 func (m SetupModel) unusedFieldRow(index int, label, options string) string {
 	return m.cursorMarker(index) + dimFieldLabel.Render(label) +
 		faintStyle.Render(options+"   (not used by "+activityLabels[m.activity]+")")
 }
 
-// unusedChoices renders the options of a field with none of them selected.
 func unusedChoices[T ~string](options []T) string {
 	parts := make([]string, len(options))
 	for i, opt := range options {
@@ -604,8 +596,6 @@ func activityChoices(current core.Activity) string {
 	return strings.Join(parts, "   ")
 }
 
-// choices renders the options of a field whose options are their own
-// labels, with current picked out.
 func choices[T ~string](options []T, current T) string {
 	parts := make([]string, len(options))
 	for i, opt := range options {

@@ -122,8 +122,6 @@ var helpBoxStyle = lipgloss.NewStyle().
 	BorderForeground(faint).
 	Padding(1, 4)
 
-// helpKey handles a key press while a help overlay is up: ctrl+c quits, and
-// each of the keys that closes the overlay closes it.
 func helpKey(showHelp *bool, key string) tea.Cmd {
 	switch key {
 	case "ctrl+c":
@@ -134,8 +132,6 @@ func helpKey(showHelp *bool, key string) tea.Cmd {
 	return nil
 }
 
-// centred places view in the middle of a window of that size, or returns it
-// as it is while the size is unknown.
 func centred(view string, width, height int) string {
 	if width == 0 || height == 0 {
 		return view
@@ -157,8 +153,6 @@ func helpView(context string, bindings []binding) string {
 	)
 }
 
-// bindingRows renders one line per binding, the keys in a column as wide as
-// the widest of them.
 func bindingRows(bindings []binding) []string {
 	keyWidth := 0
 	for _, b := range bindings {

@@ -12,7 +12,6 @@ import (
 // the key presses that type them.
 func keyPresses(keys string) []string { return strings.Split(keys, "") }
 
-// typedReview is a Daily Review of deck on today that takes Typed answers.
 func typedReview(deck Deck, progress Progress, today Date) *DailyReview {
 	r := NewDailyReview(deck, progress, today, testRation, AnswerType, rand.NewPCG(1, 2))
 	return r

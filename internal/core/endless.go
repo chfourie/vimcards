@@ -65,6 +65,4 @@ func (r *EndlessRun) VisibleSide() Side { return r.visible(r.currentSide) }
 // no notion of got-it or missed-it.
 func (r *EndlessRun) Next() { r.deal() }
 
-// SelfGrades reports whether the user Self-grades the cards that are
-// flipped: Endless Mode has no grading.
 func (r *EndlessRun) SelfGrades() bool { return false }

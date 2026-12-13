@@ -27,8 +27,6 @@ func typingFace(card core.Card, typed []string) string {
 	)
 }
 
-// answerFace renders the answer screen's card: the full keys side over how
-// the Typed answer came out and what was typed.
 func answerFace(card core.Card, answer core.TypedAnswer) string {
 	verdict := missedItStyle.Render("✗ " + answer.Outcome.String())
 	if answer.Outcome == core.OutcomeGotIt {

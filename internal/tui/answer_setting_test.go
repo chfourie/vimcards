@@ -22,7 +22,6 @@ func answerMenu(activity core.Activity, answer core.Answer) (SetupModel, *savedA
 	return send(menu, "j", "j").(SetupModel), saved
 }
 
-// answerRow is the line of the menu that shows the Answer setting.
 func answerRow(t *testing.T, menu Screen) string {
 	t.Helper()
 	for _, line := range strings.Split(menu.View(), "\n") {

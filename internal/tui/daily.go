@@ -31,7 +31,6 @@ type DailyReviewModel struct {
 	pendingG   bool
 }
 
-// NewDailyReview returns a TUI model driving the given Daily Review.
 func NewDailyReview(review *core.DailyReview, save func(core.Progress) error) DailyReviewModel {
 	return DailyReviewModel{drillScreen: drillScreen{drill: review}, review: review, save: save}
 }

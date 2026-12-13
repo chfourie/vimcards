@@ -30,12 +30,10 @@ var kittyAnswer = tea.KeyboardEnhancementsMsg{Flags: 1}
 // what tells the program it lacks the kitty keyboard protocol.
 var silence = terminalSilentMsg{}
 
-// running is the program showing first, after each of msgs in turn.
 func running(first Screen, msgs ...tea.Msg) app {
 	return after(newApp(first), msgs...)
 }
 
-// after is program once it has taken each of msgs in turn.
 func after(program app, msgs ...tea.Msg) app {
 	var model tea.Model = program
 	for _, msg := range msgs {

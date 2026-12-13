@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -98,4 +99,103 @@ func TestTheMenuDoesNotOfferTheAnswerSettingForTheReference(t *testing.T) {
 
 func TestTheMenusHelpExplainsTheAnswerSetting(t *testing.T) {
 	shows(t, send(sampleMenu(core.ActivityDeckRun), "?"), "answer", "type the keys", "flip")
+}
+
+// drillsFromTheMenu starts every drill from the sample menu with answer
+// chosen, each on its first card. The Daily Review has pulled a Ration; the
+// practice round follows a Daily Review whose two New cards were got.
+func drillsFromTheMenu(t *testing.T, answer core.Answer) map[string]Screen {
+	t.Helper()
+	dailyIO := DailyReviewIO{
+		Today:        func() core.Date { return practiceDay },
+		LoadProgress: func() (core.Progress, error) { return core.Progress{}, nil },
+		SaveProgress: func(core.Progress) error { return nil },
+	}
+	start := func(activity core.Activity) Screen {
+		menu := sampleMenu(activity).WithAnswer(answer, nil).WithDailyReview(dailyIO, 5, nil)
+		return send(menu, "enter")
+	}
+	todaysKeys := send(start(core.ActivityDailyReview), pullNextRationKey)
+	for range 2 {
+		card, _ := todaysKeys.(DailyReviewModel).review.Current()
+		if answer == core.AnswerType {
+			todaysKeys = send(send(todaysKeys, strings.Split(card.Keys, "")...), " ")
+		} else {
+			todaysKeys = send(todaysKeys, " ", "y")
+		}
+	}
+	if !todaysKeys.(DailyReviewModel).review.Done() {
+		t.Fatalf("setup: the Daily Review's two cards were not both got with Answer %s", answer)
+	}
+	return map[string]Screen{
+		"a Deck Run":       start(core.ActivityDeckRun),
+		"Endless Mode":     start(core.ActivityEndless),
+		"a Daily Review":   send(start(core.ActivityDailyReview), pullNextRationKey),
+		"a practice round": send(todaysKeys, practiseTodaysKeysKey),
+	}
+}
+
+func TestWithAnswerTypeEveryDrillStartedFromTheMenuTakesTypedAnswers(t *testing.T) {
+	for name, drill := range drillsFromTheMenu(t, core.AnswerType) {
+		t.Run(name, func(t *testing.T) {
+			shows(t, drill, "type the keys", "ctrl+c")
+			hides(t, drill, "flip")
+			if paused := press(drill, "ctrl+c"); !paused.showsPause() {
+				t.Error("ctrl+c should pause the Typed answer")
+			}
+		})
+	}
+}
+
+func TestWithAnswerFlipEveryDrillStartedFromTheMenuFlipsAsBeforeTypedAnswers(t *testing.T) {
+	for name, drill := range drillsFromTheMenu(t, core.AnswerFlip) {
+		t.Run(name, func(t *testing.T) {
+			shows(t, drill, "space/enter", "flip")
+			hides(t, drill, "type the keys", "ctrl+c", "pause")
+
+			if typed := send(drill, "z", "k", "w", "d"); typed.View() != drill.View() {
+				t.Errorf("keys that are no control changed the screen, want them ignored:\n%s", typed.View())
+			}
+			if quit := press(drill, "ctrl+c"); !quit.quits() || quit.showsPause() {
+				t.Error("ctrl+c should quit: there is no Typed answer to pause")
+			}
+
+			help := send(drill, "?")
+			shows(t, help, "flip", "toggle this help")
+			hides(t, help, "type the keys", "ctrl+c", "<C-[>", "Alternate")
+
+			flipped := send(drill, " ")
+			hides(t, flipped, "you typed", "type the keys")
+			if name == "Endless Mode" {
+				shows(t, flipped, "next card")
+			} else {
+				shows(t, flipped, "got it", "missed it")
+				if graded := send(flipped, "n"); !strings.Contains(graded.View(), "1 re-queued") {
+					t.Errorf("n should Self-grade the flipped card as missed:\n%s", graded.View())
+				}
+			}
+		})
+	}
+}
+
+func TestADailyReviewOpenedDirectlyAnswersItsCardsPerTheAnswerSetting(t *testing.T) {
+	dailyIO := DailyReviewIO{
+		Today:        func() core.Date { return practiceDay },
+		LoadProgress: func() (core.Progress, error) { return core.Progress{}, nil },
+		SaveProgress: func(core.Progress) error { return nil },
+	}
+	hints := map[core.Answer]string{core.AnswerType: "type the keys", core.AnswerFlip: "flip"}
+	for answer, hint := range hints {
+		review, err := StartDailyReview(practiceDeck(), dailyIO, 3, answer, rand.NewPCG(1, 2))
+		if err != nil {
+			t.Fatal(err)
+		}
+		card := send(review, pullNextRationKey)
+		shows(t, card, hint)
+		for other, otherHint := range hints {
+			if other != answer {
+				hides(t, card, otherHint)
+			}
+		}
+	}
 }

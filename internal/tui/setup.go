@@ -380,12 +380,12 @@ func (m SetupModel) startDrill() (Screen, tea.Cmd) {
 	}
 
 	if m.activity == core.ActivityEndless {
-		drill := NewEndless(core.NewEndlessRun(scoped, m.src, m.first, core.DefaultAnswer))
+		drill := NewEndless(core.NewEndlessRun(scoped, m.src, m.first, m.answer))
 		drill.width, drill.height = m.width, m.height
 		drill.parent = m
 		return drill, nil
 	}
-	drill := New(core.NewDeckRun(scoped, m.src, m.first, core.DefaultAnswer))
+	drill := New(core.NewDeckRun(scoped, m.src, m.first, m.answer))
 	drill.width, drill.height = m.width, m.height
 	drill.parent = m
 	return drill, nil
@@ -400,7 +400,7 @@ func (m SetupModel) startDailyReview() (Screen, tea.Cmd) {
 		m.notice = "the Daily Review is not available here"
 		return m, nil
 	}
-	review, err := StartDailyReview(m.deck, m.dailyIO, m.ration, core.DefaultAnswer, m.src)
+	review, err := StartDailyReview(m.deck, m.dailyIO, m.ration, m.answer, m.src)
 	if err != nil {
 		m.notice = err.Error()
 		return m, nil

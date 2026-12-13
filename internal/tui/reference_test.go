@@ -14,6 +14,8 @@ var specialKeys = map[string]rune{
 	"enter":     tea.KeyEnter,
 	"backspace": tea.KeyBackspace,
 	"tab":       tea.KeyTab,
+	"left":      tea.KeyLeft,
+	"right":     tea.KeyRight,
 }
 
 // key is the key press Bubble Tea reports for s: a named special key, a ctrl

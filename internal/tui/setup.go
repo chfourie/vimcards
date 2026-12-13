@@ -38,11 +38,12 @@ var (
 		core.ActivityReference:   "Reference",
 	}
 	firstSideOptions = []core.FirstSide{core.FirstSideDescription, core.FirstSideKeys, core.FirstSideRandom}
+	answerOptions    = []core.Answer{core.AnswerType, core.AnswerFlip}
 )
 
 // SetupModel is the Screen for the setup menu, the menu-first
-// launch experience: activity, first side, and a category multi-select
-// derived from the deck, pre-filled from the last-used settings so the
+// launch experience: activity, first side, answer, and a category
+// multi-select derived from the deck, pre-filled from the last-used settings so the
 // habitual path is `vimcards` + enter. Like the drill models it is a thin
 // view: scope filtering and drill construction stay in core, and persisting
 // the chosen settings is delegated to the injected onStart callback.
@@ -50,6 +51,9 @@ type SetupModel struct {
 	deck    core.Deck
 	src     rand.Source
 	onStart func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string)
+
+	answer   core.Answer
+	onAnswer func(answer core.Answer)
 
 	dailyIO     DailyReviewIO
 	ration      int
@@ -68,7 +72,8 @@ type SetupModel struct {
 	selected map[string]bool
 
 	// cursor walks a flat item list: 0 = activity, 1 = first side,
-	// 2 = new per batch, then the category grid in column-major order.
+	// 2 = answer, 3 = new per batch, then the category grid in column-major
+	// order.
 	cursor        int
 	notice        string
 	pendingG      bool // a leading g is armed, waiting for the second g of gg
@@ -105,8 +110,17 @@ func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first cor
 	return SetupModel{
 		deck: deck, src: src, onStart: onStart,
 		activity: activity, first: first, layout: layout,
-		cats: cats, counts: counts, selected: selected,
+		answer: core.DefaultAnswer,
+		cats:   cats, counts: counts, selected: selected,
 	}
+}
+
+// WithAnswer pre-selects answer, the last-used Answer setting, in place of
+// the default; onAnswer is told whenever the user changes it, the hook for
+// persisting it.
+func (m SetupModel) WithAnswer(answer core.Answer, onAnswer func(core.Answer)) SetupModel {
+	m.answer, m.onAnswer = answer, onAnswer
+	return m
 }
 
 // WithDailyReview makes the Daily Review startable from the menu: dailyIO
@@ -176,6 +190,18 @@ func (m *SetupModel) reloadProgress() {
 	m.progressErr = err
 	if err == nil {
 		m.gauge = core.Summarize(m.deck, progress, m.dailyIO.Today())
+	}
+}
+
+// stepAnswer cycles the Answer setting, which stays as it is while the
+// selected Activity has no cards to answer.
+func (m *SetupModel) stepAnswer(dir int) {
+	if !m.activity.UsesAnswer() {
+		return
+	}
+	m.answer = cycle(answerOptions, m.answer, dir)
+	if m.onAnswer != nil {
+		m.onAnswer(m.answer)
 	}
 }
 
@@ -249,6 +275,7 @@ func (m SetupModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 const (
 	activityItem = iota
 	firstSideItem
+	answerItem
 	rationItem
 	firstCategoryItem
 )
@@ -269,6 +296,8 @@ func (m *SetupModel) horizontal(dir int) {
 		m.activity = cycle(activityOptions, m.activity, dir)
 	case firstSideItem:
 		m.first = cycle(firstSideOptions, m.first, dir)
+	case answerItem:
+		m.stepAnswer(dir)
 	case rationItem:
 		m.stepRation(dir)
 	default:
@@ -287,6 +316,8 @@ func (m *SetupModel) toggle() {
 		m.activity = cycle(activityOptions, m.activity, +1)
 	case firstSideItem:
 		m.first = cycle(firstSideOptions, m.first, +1)
+	case answerItem:
+		m.stepAnswer(+1)
 	case rationItem:
 		m.stepRation(+1)
 	default:
@@ -460,6 +491,7 @@ func (m SetupModel) menuView() string {
 		"",
 		activityRow,
 		m.firstSideRow(),
+		m.answerRow(),
 		m.rationRow(),
 		"",
 		m.categoriesHeader(),
@@ -499,15 +531,34 @@ var dimFieldLabel = lipgloss.NewStyle().Foreground(faint).Width(14)
 // drill is selected: First side is a drill-only setting.
 func (m SetupModel) firstSideRow() string {
 	if !m.activity.UsesFirstSide() {
-		choices := make([]string, len(firstSideOptions))
-		for i, opt := range firstSideOptions {
-			choices[i] = faintStyle.Render("○ " + string(opt))
-		}
-		note := faintStyle.Render(strings.Join(choices, "   ") +
-			"   (not used by " + activityLabels[m.activity] + ")")
-		return m.cursorMarker(firstSideItem) + dimFieldLabel.Render("First side") + note
+		return m.unusedFieldRow(firstSideItem, "First side", unusedChoices(firstSideOptions))
 	}
-	return m.fieldRow(firstSideItem, "First side", firstSideChoices(m.first))
+	return m.fieldRow(firstSideItem, "First side", choices(firstSideOptions, m.first))
+}
+
+// answerRow renders the Answer field, dimmed and annotated for an Activity
+// with no cards to answer.
+func (m SetupModel) answerRow() string {
+	if !m.activity.UsesAnswer() {
+		return m.unusedFieldRow(answerItem, "Answer", unusedChoices(answerOptions))
+	}
+	return m.fieldRow(answerItem, "Answer", choices(answerOptions, m.answer))
+}
+
+// unusedFieldRow renders a choice field the selected Activity does not use:
+// dimmed and annotated with the Activity that ignores it.
+func (m SetupModel) unusedFieldRow(index int, label, choices string) string {
+	return m.cursorMarker(index) + dimFieldLabel.Render(label) +
+		faintStyle.Render(choices+"   (not used by "+activityLabels[m.activity]+")")
+}
+
+// unusedChoices renders the options of a field with none of them selected.
+func unusedChoices[T ~string](options []T) string {
+	parts := make([]string, len(options))
+	for i, opt := range options {
+		parts[i] = faintStyle.Render("○ " + string(opt))
+	}
+	return strings.Join(parts, "   ")
 }
 
 // rationRow renders the Daily Review's Ration, dimmed for other Activities.
@@ -535,9 +586,11 @@ func activityChoices(current core.Activity) string {
 	return strings.Join(parts, "   ")
 }
 
-func firstSideChoices(current core.FirstSide) string {
-	parts := make([]string, len(firstSideOptions))
-	for i, opt := range firstSideOptions {
+// choices renders the options of a field whose options are their own
+// labels, with current picked out.
+func choices[T ~string](options []T, current T) string {
+	parts := make([]string, len(options))
+	for i, opt := range options {
 		parts[i] = renderChoice(string(opt), opt == current)
 	}
 	return strings.Join(parts, "   ")

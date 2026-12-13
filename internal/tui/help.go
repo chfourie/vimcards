@@ -52,6 +52,7 @@ var setupBindings = []binding{
 	{"gg / G", "jump to top / bottom"},
 	{"space", "select / toggle"},
 	{"a", "all categories on or off"},
+	{"answer", "h / l: type the keys of a description-first card, or flip it"},
 	{"new per batch", "h / l: the Daily Review's Ration, 5 to 50 New cards a pull"},
 	{"enter", "start"},
 	{"p", "manage Packs"},

@@ -10,7 +10,11 @@ const DefaultRation = 15
 // card, then New cards only when the user pulls the next Ration, always
 // description side first, self-graded like a Deck Run. Each grade updates the
 // Progress it was started with.
+//
+// A review that takes Typed answers (TakeTypedAnswers) grades a card from the
+// keys the user types instead, wherever the card's keys can be typed.
 type DailyReview struct {
+	typedAnswering
 	queue    []Card
 	isNew    map[Identity]bool
 	answered map[Identity]bool
@@ -40,7 +44,27 @@ func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src ra
 	r.rng.Shuffle(len(r.queue), func(i, j int) {
 		r.queue[i], r.queue[j] = r.queue[j], r.queue[i]
 	})
+	r.deal()
 	return r
+}
+
+// deal presents the card at the head of the queue, description side first.
+func (r *DailyReview) deal() {
+	r.flipped = false
+	if r.Done() {
+		r.showNothing()
+		return
+	}
+	r.show(r.queue[0], SideDescription)
+}
+
+// TakeTypedAnswers makes the review take Typed answers from here on, for
+// the current card too unless it has been flipped already.
+func (r *DailyReview) TakeTypedAnswers() {
+	r.enabled = true
+	if !r.flipped {
+		r.deal()
+	}
 }
 
 // PullNextRation adds one Ration's worth of New cards to a finished review,
@@ -53,6 +77,7 @@ func (r *DailyReview) PullNextRation() {
 		r.isNew[card.Identity()] = true
 		r.queue = append(r.queue, card)
 	}
+	r.deal()
 }
 
 func (r *DailyReview) nextRation() []Card {
@@ -86,7 +111,7 @@ func (r *DailyReview) CurrentIsNew() bool {
 }
 
 func (r *DailyReview) VisibleSide() Side {
-	if r.flipped {
+	if r.flipped || r.answer.Outcome != OutcomePending {
 		return SideKeys
 	}
 	return SideDescription
@@ -94,10 +119,31 @@ func (r *DailyReview) VisibleSide() Side {
 
 func (r *DailyReview) Flipped() bool { return r.flipped }
 
+// Flip reveals the keys side. A card answered by typing is not flipped.
 func (r *DailyReview) Flip() {
-	if !r.Done() {
+	if !r.Done() && !r.AnsweredByTyping() {
 		r.flipped = true
 	}
+}
+
+// TypeKey takes key, one key press in card notation, as the next key of the
+// Typed answer to the current card and reports where the answer stands. Once
+// it is got or missed it has updated Progress the way the matching self-grade
+// does, and the card shows its keys side until Next.
+func (r *DailyReview) TypeKey(key string) Outcome {
+	outcome := r.typeKey(key)
+	if outcome != OutcomePending {
+		r.recordFirstAnswerOfTheDay(r.queue[0].Identity(), outcome == OutcomeGotIt)
+	}
+	return outcome
+}
+
+// Next moves on from a Typed answer that has reached its outcome.
+func (r *DailyReview) Next() {
+	if r.answer.Outcome == OutcomePending {
+		return
+	}
+	r.retireOrRequeue(r.answer.Outcome == OutcomeGotIt)
 }
 
 // Grade self-grades the flipped card, reporting whether it took effect: it
@@ -106,15 +152,21 @@ func (r *DailyReview) Grade(gotIt bool) (tookEffect bool) {
 	if r.Done() || !r.flipped {
 		return false
 	}
+	r.recordFirstAnswerOfTheDay(r.queue[0].Identity(), gotIt)
+	r.retireOrRequeue(gotIt)
+	return true
+}
+
+// retireOrRequeue takes the answered card off the head of the queue, back
+// onto its end after a miss, and deals the next one.
+func (r *DailyReview) retireOrRequeue(gotIt bool) {
 	card := r.queue[0]
 	r.queue = r.queue[1:]
-	r.flipped = false
 	if !gotIt {
 		r.queue = append(r.queue, card)
 		r.requeued++
 	}
-	r.recordFirstAnswerOfTheDay(card.Identity(), gotIt)
-	return true
+	r.deal()
 }
 
 func (r *DailyReview) recordFirstAnswerOfTheDay(id Identity, gotIt bool) {

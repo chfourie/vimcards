@@ -42,10 +42,12 @@ var characterNames = map[string]string{"lt": "<", "bar": "|", "bslash": `\`}
 const modifierOrder = "CASD"
 
 // step is one thing a combination asks the user to type: a key, or a
-// placeholder that any one fitting key answers.
+// placeholder that any one fitting key answers, or one or more of them where
+// it repeats.
 type step struct {
-	key  key
-	fits func(key) bool
+	key     key
+	fits    func(key) bool
+	repeats bool
 }
 
 func (s step) takes(pressed key) bool {
@@ -58,11 +60,12 @@ func (s step) takes(pressed key) bool {
 // placeholders holds what card notation writes in braces for a part of the
 // combination the user chooses, by the name between the braces.
 var placeholders = map[string]step{
-	"char": {fits: typesACharacter},
-	"reg":  {fits: typesALetterDigitOr(registerPunctuation)},
-	"mark": {fits: typesALetterDigitOr(markPunctuation)},
-	"a-z":  {fits: typesOneFrom('a', 'z')},
-	"A-Z":  {fits: typesOneFrom('A', 'Z')},
+	"char":  {fits: typesACharacter},
+	"count": {fits: typesOneFrom('0', '9'), repeats: true},
+	"reg":   {fits: typesALetterDigitOr(registerPunctuation)},
+	"mark":  {fits: typesALetterDigitOr(markPunctuation)},
+	"a-z":   {fits: typesOneFrom('a', 'z')},
+	"A-Z":   {fits: typesOneFrom('A', 'Z')},
 }
 
 // Vim names a register or a mark with an ASCII letter, a digit or one of

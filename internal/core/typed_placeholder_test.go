@@ -87,3 +87,56 @@ func TestAnyMarkNameAnswersAMarkPlaceholder(t *testing.T) {
 		checkTypings(t, card, typed(OutcomeMissedIt, "`", notAMark))
 	}
 }
+
+func TestOneOrMoreDigitsAnswerACountPlaceholder(t *testing.T) {
+	checkTypings(t, normal("{count}gt"),
+		typed(OutcomePending, "5"),
+		typed(OutcomePending, "5", "g"),
+		typed(OutcomeGotIt, "5", "g", "t"),
+		typed(OutcomePending, "1", "2", "0"),
+		typed(OutcomeGotIt, "1", "2", "0", "g", "t"),
+		typed(OutcomeMissedIt, "g"),
+		typed(OutcomeMissedIt, "5", "t"),
+		typed(OutcomeMissedIt, "5", "g", "5"),
+		typed(OutcomeMissedIt, "x"),
+		typed(OutcomeMissedIt, "<Space>"),
+	)
+}
+
+func TestACountThatEndsACombinationIsGotAtItsFirstDigit(t *testing.T) {
+	checkTypings(t, normal(":{count}"),
+		typed(OutcomePending, ":"),
+		typed(OutcomeGotIt, ":", "4"),
+		typed(OutcomeMissedIt, ":", "x"),
+	)
+}
+
+func TestADigitAfterACountMayAnswerTheCountAgainOrThePlaceholderAfterIt(t *testing.T) {
+	checkTypings(t, normal("{count}{char}x"),
+		typed(OutcomePending, "1", "2", "3"),
+		typed(OutcomeGotIt, "1", "2", "x"),
+		typed(OutcomeGotIt, "1", "2", "3", "x"),
+		typed(OutcomeGotIt, "1", "a", "x"),
+		typed(OutcomeMissedIt, "1", "a", "b"),
+		typed(OutcomeMissedIt, "a"),
+	)
+}
+
+func TestAnAlternateWithAPlaceholderIsAnsweredLikeACanonicalCombination(t *testing.T) {
+	checkTypings(t, normal("{count}G", "{count}gg", ":{count}"),
+		typed(OutcomeGotIt, "4", "2", "G"),
+		typed(OutcomePending, "4", "2", "g"),
+		typed(OutcomeGotIt, "4", "2", "g", "g"),
+		typed(OutcomeGotIt, ":", "4"),
+		typed(OutcomeMissedIt, "G"),
+		typed(OutcomeMissedIt, "4", "2", "g", "t"),
+		typed(OutcomeMissedIt, ":", "G"),
+	)
+	checkTypings(t, normal("x", "r{char}", "m{a-z}"),
+		typed(OutcomeGotIt, "x"),
+		typed(OutcomeGotIt, "r", "Q"),
+		typed(OutcomeGotIt, "m", "q"),
+		typed(OutcomeMissedIt, "m", "Q"),
+		typed(OutcomeMissedIt, "r", "<Esc>"),
+	)
+}

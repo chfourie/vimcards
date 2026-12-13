@@ -27,6 +27,8 @@ type DailyReviewModel struct {
 	saveErr       error
 	parent        tea.Model // the menu to return to on esc; nil when launched directly
 	showHelp      bool
+	keysOffset    int  // Today's keys scroll offset
+	pendingG      bool // a leading g is armed, waiting for the second g of gg
 	width, height int
 }
 
@@ -62,6 +64,9 @@ func (m DailyReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		if m.review.Done() {
+			return m.updateTodaysKeys(msg.String())
+		}
 		switch msg.String() {
 		case "q", "ctrl+c":
 			return m, tea.Quit
@@ -70,9 +75,6 @@ func (m DailyReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "?":
 			m.showHelp = true
 		case " ", "enter":
-			if m.review.Done() {
-				return m.leave()
-			}
 			m.review.Flip()
 		case "y":
 			m.grade(true)
@@ -101,10 +103,12 @@ func (m DailyReviewModel) leave() (tea.Model, tea.Cmd) {
 func (m DailyReviewModel) View() string {
 	var view string
 	switch {
+	case m.showHelp && m.review.Done():
+		view = helpView("Today's keys", m.todaysKeysBindings())
 	case m.showHelp:
 		view = helpView("Daily Review", withLeave(deckRunBindings, m.parent != nil))
 	case m.review.Done():
-		view = m.doneView()
+		view = m.todaysKeysView()
 	default:
 		view = m.cardView()
 	}
@@ -150,23 +154,4 @@ func newCardBadge() string {
 
 func (m DailyReviewModel) saveWarning() string {
 	return noticeStyle.Render("could not save progress: " + m.saveErr.Error())
-}
-
-func (m DailyReviewModel) doneView() string {
-	box := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(goodCol).
-		Padding(1, 4).
-		Align(lipgloss.Center).
-		Render(lipgloss.JoinVertical(lipgloss.Center,
-			lipgloss.NewStyle().Bold(true).Foreground(goodCol).Render("✓ Done for today"),
-			"",
-			descStyle.Render("Nothing more is due. Come back tomorrow."),
-		))
-
-	lines := []string{m.header(), "", box, ""}
-	if m.saveErr != nil {
-		lines = append(lines, m.saveWarning(), "")
-	}
-	return lipgloss.JoinVertical(lipgloss.Center, append(lines, doneHint(m.parent != nil))...)
 }

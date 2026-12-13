@@ -200,7 +200,7 @@ func selfGrades(t *testing.T, run *DeckRun, why string) {
 }
 
 func TestACardWithAPlaceholderStillFlips(t *testing.T) {
-	for _, keys := range []string{"d{motion}", "{count}gg", `"{reg}p`, ":e {file}", "q{a-z}"} {
+	for _, keys := range []string{"d{motion}", "{count}gg", `"{reg}p`, ":e {file}"} {
 		selfGrades(t, typedRun(normal(keys)), "a card with a placeholder")
 	}
 }

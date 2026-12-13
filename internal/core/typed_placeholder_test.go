@@ -45,3 +45,25 @@ func TestAKeyThatTypesNoCharacterDoesNotAnswerACharPlaceholder(t *testing.T) {
 		checkTypings(t, normal("f{char}"), typed(OutcomeMissedIt, "f", special))
 	}
 }
+
+func TestOnlyALetterOfItsRangeAnswersARangePlaceholder(t *testing.T) {
+	checkTypings(t, normal("m{a-z}"),
+		typed(OutcomeGotIt, "m", "a"),
+		typed(OutcomeGotIt, "m", "q"),
+		typed(OutcomeGotIt, "m", "z"),
+		typed(OutcomeMissedIt, "m", "A"),
+		typed(OutcomeMissedIt, "m", "5"),
+		typed(OutcomeMissedIt, "m", "'"),
+		typed(OutcomeMissedIt, "m", "é"),
+		typed(OutcomeMissedIt, "m", "<Space>"),
+		typed(OutcomeMissedIt, "m", "<C-a>"),
+	)
+	checkTypings(t, normal("m{A-Z}"),
+		typed(OutcomeGotIt, "m", "A"),
+		typed(OutcomeGotIt, "m", "Q"),
+		typed(OutcomeGotIt, "m", "Z"),
+		typed(OutcomeMissedIt, "m", "a"),
+		typed(OutcomeMissedIt, "m", "5"),
+		typed(OutcomeMissedIt, "m", "<S-Tab>"),
+	)
+}

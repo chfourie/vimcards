@@ -59,12 +59,30 @@ func (s step) takes(pressed key) bool {
 // combination the user chooses, by the name between the braces.
 var placeholders = map[string]step{
 	"char": {fits: typesACharacter},
+	"a-z":  {fits: typesOneFrom('a', 'z')},
+	"A-Z":  {fits: typesOneFrom('A', 'Z')},
 }
 
 // typesACharacter reports whether pressed is a key that types one
 // character, Space included, and not a special key such as <Esc> or <C-w>.
 func typesACharacter(pressed key) bool {
-	return pressed == spaceKey || utf8.RuneCountInString(string(pressed)) == 1
+	_, ok := characterTyped(pressed)
+	return ok
+}
+
+func typesOneFrom(first, last rune) func(key) bool {
+	return func(pressed key) bool {
+		character, ok := characterTyped(pressed)
+		return ok && first <= character && character <= last
+	}
+}
+
+func characterTyped(pressed key) (character rune, ok bool) {
+	if pressed == spaceKey {
+		return ' ', true
+	}
+	character, size := utf8.DecodeRuneInString(string(pressed))
+	return character, size > 0 && size == len(pressed)
 }
 
 // readCombination reads a key combination in card notation as the steps to

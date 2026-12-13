@@ -20,7 +20,7 @@ type DailyReviewIO struct {
 
 // DailyReviewModel is the Screen for a Daily Review: the Deck Run
 // screen's controls over a core.DailyReview, writing Progress after every
-// grade so quitting mid-review loses nothing.
+// grade, self-graded or typed, so quitting mid-review loses nothing.
 type DailyReviewModel struct {
 	review        *core.DailyReview
 	save          func(core.Progress) error
@@ -32,7 +32,11 @@ type DailyReviewModel struct {
 	width, height int
 }
 
+// NewDailyReview returns a TUI model driving the given Daily Review. The
+// terminal hears the keys the user presses, so the review takes Typed
+// answers.
 func NewDailyReview(review *core.DailyReview, save func(core.Progress) error) DailyReviewModel {
+	review.TakeTypedAnswers()
 	return DailyReviewModel{review: review, save: save}
 }
 
@@ -65,6 +69,9 @@ func (m DailyReviewModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		if m.review.Done() {
 			return m.updateTodaysKeys(controlKey(msg))
 		}
+		if onTypingScreen(m.review) {
+			return m.typeKey(msg)
+		}
 		switch controlKey(msg) {
 		case "q", "ctrl+c":
 			return m, tea.Quit
@@ -73,7 +80,11 @@ func (m DailyReviewModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case "?":
 			m.showHelp = true
 		case "space", "enter":
-			m.review.Flip()
+			if onAnswerScreen(m.review) {
+				m.review.Next()
+			} else {
+				m.review.Flip()
+			}
 		case "y":
 			m.grade(true)
 		case "n":
@@ -88,6 +99,17 @@ func (m *DailyReviewModel) grade(gotIt bool) {
 		return
 	}
 	m.saveErr = m.save(m.review.Progress())
+}
+
+// typeKey handles a key press on the typing screen, writing Progress as soon
+// as the Typed answer is got or missed.
+func (m DailyReviewModel) typeKey(msg tea.KeyPressMsg) (Screen, tea.Cmd) {
+	next, cmd := typingScreenKey(m, m.review, msg)
+	if !onAnswerScreen(m.review) {
+		return next, cmd
+	}
+	m.saveErr = m.save(m.review.Progress())
+	return m, cmd
 }
 
 func (m DailyReviewModel) leave() (Screen, tea.Cmd) {
@@ -130,6 +152,9 @@ func (m DailyReviewModel) cardView() string {
 		hint = keyHint("y", "got it") + sep + keyHint("n", "missed it") + sep
 	}
 	hint += keyHint("?", "help") + sep + leaveHint(m.parent != nil)
+	if typedFace, typedHint, typed := typedAnswerCard(m.review, card, menuWhen(m.parent != nil)); typed {
+		face, hint = typedFace, typedHint
+	}
 
 	kind := faintStyle.Render("review")
 	if m.review.CurrentIsNew() {

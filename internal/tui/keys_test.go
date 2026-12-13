@@ -27,9 +27,9 @@ func dailyReviewCard(parent Screen) DailyReviewModel {
 	return send(m, pullNextRationKey).(DailyReviewModel)
 }
 
-// answered is deckRun on the answer screen of its first card, after a wrong
+// answered is drill on the answer screen of its first card, after a wrong
 // key: no card of the sample decks has z in its keys.
-func answered(deckRun Screen) Screen { return send(deckRun, "z") }
+func answered(drill Screen) Screen { return send(drill, "z") }
 
 // typedThrough is deckRun with every card answered by typing its keys and
 // moved on from, leaving the run finished. The sample decks' keys are plain
@@ -114,13 +114,13 @@ func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
 		{"Endless Mode from the menu", send(menu(core.ActivityEndless), "enter"), "returns to the menu", outcome.showsMenu},
 		{"Endless Mode launched directly", directEndless, "quits", outcome.quits},
 		{"Endless Mode's help", send(directEndless, "?"), "closes help", helpCloses},
-		{"a Daily Review from the menu", dailyReviewCard(menu(core.ActivityDailyReview)), "returns to the menu", outcome.showsMenu},
-		{"a Daily Review launched directly", dailyReviewCard(nil), "quits", outcome.quits},
-		{"a Daily Review's help", send(dailyReviewCard(nil), "?"), "closes help", helpCloses},
+		{"a Daily Review's answer screen from the menu", answered(dailyReviewCard(menu(core.ActivityDailyReview))), "returns to the menu", outcome.showsMenu},
+		{"a Daily Review's answer screen launched directly", answered(dailyReviewCard(nil)), "quits", outcome.quits},
+		{"a Daily Review's help", send(answered(dailyReviewCard(nil)), "?"), "closes help", helpCloses},
 		{"Today's keys from the menu", todaysKeys(menu(core.ActivityDailyReview)), "returns to the menu", outcome.showsMenu},
 		{"Today's keys launched directly", todaysKeys(nil), "quits", outcome.quits},
 		{"Today's keys' help", send(todaysKeys(nil), "?"), "closes help", helpCloses},
-		{"a practice round", send(todaysKeys(nil), practiseTodaysKeysKey), "returns to Today's keys", func(o outcome) bool {
+		{"a practice round's answer screen", answered(send(todaysKeys(nil), practiseTodaysKeysKey)), "returns to Today's keys", func(o outcome) bool {
 			m, ok := o.screen.(DailyReviewModel)
 			return ok && m.review.Done()
 		}},
@@ -185,10 +185,13 @@ func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
 			return !o.screen.(EndlessModel).run.Flipped()
 		}},
 		{"Endless Mode's help", func() Screen { return send(endless(), "?") }, "closes help", helpCloses},
-		{"a Daily Review", func() Screen { return dailyReviewCard(nil) }, "flips the card", func(o outcome) bool {
-			return o.screen.(DailyReviewModel).review.Flipped()
+		{"a Daily Review's answer screen", func() Screen { return answered(dailyReviewCard(nil)) }, "moves on to the next card", func(o outcome) bool {
+			review := o.screen.(DailyReviewModel).review
+			return review.Requeued() == 1 && onTypingScreen(review)
 		}},
-		{"a Daily Review's help", func() Screen { return send(dailyReviewCard(nil), "?") }, "closes help", helpCloses},
+		{"a Daily Review's help", func() Screen { return send(answered(dailyReviewCard(nil)), "?") }, "closes help", func(o outcome) bool {
+			return !o.showsHelp() && onAnswerScreen(o.screen.(DailyReviewModel).review)
+		}},
 		{"Today's keys from the menu", func() Screen {
 			m, _ := todaysKeysScreen(t, menu(core.ActivityDailyReview))
 			return m
@@ -223,9 +226,11 @@ func TestCtrlCQuitsFromEveryScreen(t *testing.T) {
 		"a Deck Run's answer screen": answered(send(menu, "enter")),
 		"a keys-first Deck Run":      New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys)),
 		"Endless Mode":               send(sampleMenu(core.ActivityEndless), "enter"),
-		"a Daily Review":             dailyReviewCard(menu),
+		"a Daily Review, typing":     dailyReviewCard(menu),
+		"a Daily Review, answered":   answered(dailyReviewCard(menu)),
 		"Today's keys":               todaysKeys,
-		"a practice round":           send(todaysKeys, practiseTodaysKeysKey),
+		"a practice round, typing":   send(todaysKeys, practiseTodaysKeysKey),
+		"a practice round, answered": answered(send(todaysKeys, practiseTodaysKeysKey)),
 		"the Reference":              sampleRef(menu),
 		"the Packs screen":           packs,
 		"a Reference search":         send(sampleRef(menu), "/", "d"),

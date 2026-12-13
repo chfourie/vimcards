@@ -175,7 +175,7 @@ func TestCardsThatCannotBeTypedStillFlipAndSelfGrade(t *testing.T) {
 	flipping := map[string]Model{
 		"a card with a placeholder":     typedDeckRun(findChar),
 		"a card shown keys side first":  New(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideKeys)),
-		"a practice round on its cards": newPractice(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideDescription), DailyReviewModel{}),
+		"a run taking no Typed answers": newPractice(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideDescription), DailyReviewModel{}),
 	}
 	for name, drill := range flipping {
 		shows(t, drill, "flip")

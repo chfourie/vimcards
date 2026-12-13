@@ -150,45 +150,63 @@ func main() {
 
 	var screen tui.Screen
 	if len(flagged) > 0 {
-		scoped, err := core.Scope(d, chosen.Categories)
+		screen, err = directScreen(d, chosen, configDir, dailyIO, src)
 		if err != nil {
 			fail(err)
 		}
-		switch chosen.Activity {
-		case core.ActivityDailyReview:
-			review, err := tui.StartDailyReview(d, dailyIO, chosen.Ration, core.DefaultAnswer, src)
-			if err != nil {
-				fail(err)
-			}
-			screen = review
-		case core.ActivityReference:
-			// Persist the layout whenever it is toggled inside the Reference,
-			// so it reopens the way it was left.
-			onLayout := func(layout core.Layout) {
-				chosen.Layout = layout
-				saveLastUsed(configDir, chosen)
-			}
-			screen = tui.NewReference(core.Reference(d, chosen.Categories), chosen.Layout, onLayout)
-		case core.ActivityEndless:
-			screen = tui.NewEndless(core.NewEndlessRun(scoped, src, chosen.FirstSide, core.DefaultAnswer))
-		default:
-			screen = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide, core.DefaultAnswer))
-		}
 		saveLastUsed(configDir, chosen)
 	} else {
-		screen = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Layout,
-			lastUsed.Categories,
-			func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string) {
-				updateLastUsed(configDir, func(s *settings.Settings) {
-					s.Activity, s.FirstSide, s.Layout, s.Categories = activity, first, layout, scope
-				})
-			}).WithDailyReview(dailyIO, lastUsed.Ration, func(ration int) {
-			updateLastUsed(configDir, func(s *settings.Settings) { s.Ration = ration })
-		}).WithPacks(configDir).WithNotice(loaded.Notice)
+		screen = menuScreen(d, lastUsed, configDir, dailyIO, src, loaded.Notice)
 	}
 
 	if err := tui.Run(screen); err != nil {
 		fail(err)
+	}
+}
+
+// menuScreen is the setup menu, pre-filled from lastUsed and saving what the
+// user chooses there as the next launch's defaults.
+func menuScreen(d core.Deck, lastUsed settings.Settings, configDir string, dailyIO tui.DailyReviewIO, src rand.Source, notice string) tui.Screen {
+	onStart := func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string) {
+		updateLastUsed(configDir, func(s *settings.Settings) {
+			s.Activity, s.FirstSide, s.Layout, s.Categories = activity, first, layout, scope
+		})
+	}
+	onRation := func(ration int) {
+		updateLastUsed(configDir, func(s *settings.Settings) { s.Ration = ration })
+	}
+	onAnswer := func(answer core.Answer) {
+		updateLastUsed(configDir, func(s *settings.Settings) { s.Answer = answer })
+	}
+	return tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Layout, lastUsed.Categories, onStart).
+		WithAnswer(lastUsed.Answer, onAnswer).
+		WithDailyReview(dailyIO, lastUsed.Ration, onRation).
+		WithPacks(configDir).
+		WithNotice(notice)
+}
+
+// directScreen is the screen a launch that bypasses the menu opens: the
+// Activity of chosen, set up per the rest of chosen.
+func directScreen(d core.Deck, chosen settings.Settings, configDir string, dailyIO tui.DailyReviewIO, src rand.Source) (tui.Screen, error) {
+	scoped, err := core.Scope(d, chosen.Categories)
+	if err != nil {
+		return nil, err
+	}
+	switch chosen.Activity {
+	case core.ActivityDailyReview:
+		return tui.StartDailyReview(d, dailyIO, chosen.Ration, chosen.Answer, src)
+	case core.ActivityReference:
+		// Persist the layout whenever it is toggled inside the Reference,
+		// so it reopens the way it was left.
+		onLayout := func(layout core.Layout) {
+			chosen.Layout = layout
+			saveLastUsed(configDir, chosen)
+		}
+		return tui.NewReference(core.Reference(d, chosen.Categories), chosen.Layout, onLayout), nil
+	case core.ActivityEndless:
+		return tui.NewEndless(core.NewEndlessRun(scoped, src, chosen.FirstSide, chosen.Answer)), nil
+	default:
+		return tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide, chosen.Answer)), nil
 	}
 }
 

@@ -43,10 +43,10 @@ var (
 
 // SetupModel is the Screen for the setup menu, the menu-first
 // launch experience: activity, first side, answer, and a category
-// multi-select derived from the deck, pre-filled from the last-used settings so the
-// habitual path is `vimcards` + enter. Like the drill models it is a thin
-// view: scope filtering and drill construction stay in core, and persisting
-// the chosen settings is delegated to the injected onStart callback.
+// multi-select derived from the deck, pre-filled from the last-used settings
+// so the habitual path is `vimcards` + enter. Like the drill models it is a
+// thin view: scope filtering and drill construction stay in core, and
+// persisting the chosen settings is delegated to the injected callbacks.
 type SetupModel struct {
 	deck    core.Deck
 	src     rand.Source
@@ -547,9 +547,9 @@ func (m SetupModel) answerRow() string {
 
 // unusedFieldRow renders a choice field the selected Activity does not use:
 // dimmed and annotated with the Activity that ignores it.
-func (m SetupModel) unusedFieldRow(index int, label, choices string) string {
+func (m SetupModel) unusedFieldRow(index int, label, options string) string {
 	return m.cursorMarker(index) + dimFieldLabel.Render(label) +
-		faintStyle.Render(choices+"   (not used by "+activityLabels[m.activity]+")")
+		faintStyle.Render(options+"   (not used by "+activityLabels[m.activity]+")")
 }
 
 // unusedChoices renders the options of a field with none of them selected.

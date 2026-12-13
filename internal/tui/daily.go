@@ -27,8 +27,8 @@ type DailyReviewModel struct {
 	saveErr       error
 	parent        tea.Model // the menu to return to on esc; nil when launched directly
 	showHelp      bool
-	keysOffset    int  // Today's keys scroll offset
-	pendingG      bool // a leading g is armed, waiting for the second g of gg
+	keysOffset    int
+	pendingG      bool
 	width, height int
 }
 

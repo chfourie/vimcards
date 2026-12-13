@@ -124,6 +124,19 @@ var helpBoxStyle = lipgloss.NewStyle().
 // keys picked out against dim action text, in a rounded box matching the
 // card styling.
 func helpView(context string, bindings []binding) string {
+	rows := []string{titleStyle.Render("help") + dimStyle.Render("  ·  "+context), ""}
+	rows = append(rows, bindingRows(bindings)...)
+
+	return lipgloss.JoinVertical(lipgloss.Center,
+		helpBoxStyle.Render(lipgloss.JoinVertical(lipgloss.Left, rows...)),
+		"",
+		faintStyle.Render("press ? or esc to close"),
+	)
+}
+
+// bindingRows renders one line per binding, the keys in a column as wide as
+// the widest of them.
+func bindingRows(bindings []binding) []string {
 	keyWidth := 0
 	for _, b := range bindings {
 		if w := lipgloss.Width(b.keys); w > keyWidth {
@@ -132,15 +145,9 @@ func helpView(context string, bindings []binding) string {
 	}
 
 	keyStyle := lipgloss.NewStyle().Bold(true).Foreground(keysCol).Width(keyWidth)
-	rows := make([]string, 0, len(bindings)+2)
-	rows = append(rows, titleStyle.Render("help")+dimStyle.Render("  ·  "+context), "")
+	rows := make([]string, 0, len(bindings))
 	for _, b := range bindings {
 		rows = append(rows, keyStyle.Render(b.keys)+"   "+dimStyle.Render(b.action))
 	}
-
-	return lipgloss.JoinVertical(lipgloss.Center,
-		helpBoxStyle.Render(lipgloss.JoinVertical(lipgloss.Left, rows...)),
-		"",
-		faintStyle.Render("press ? or esc to close"),
-	)
+	return rows
 }

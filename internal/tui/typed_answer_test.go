@@ -171,9 +171,9 @@ func TestKeyPressesOfEveryKindAnswerACardAndAreEchoedInCardNotation(t *testing.T
 }
 
 func TestCardsThatCannotBeTypedStillFlipAndSelfGrade(t *testing.T) {
-	findChar := core.Card{Mode: core.ModeNormal, Description: "Jump to a character", Keys: "f{char}"}
+	unreadable := core.Card{Mode: core.ModeNormal, Description: "Surround a motion", Keys: "<Plug>(surround)"}
 	flipping := map[string]Model{
-		"a card with a placeholder":     typedDeckRun(findChar),
+		"a card vimcards cannot read":   typedDeckRun(unreadable),
 		"a card shown keys side first":  New(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideKeys)),
 		"a run taking no Typed answers": newPractice(core.NewDeckRun(core.Deck{findFiles}, rand.NewPCG(1, 2), core.FirstSideDescription), DailyReviewModel{}),
 	}

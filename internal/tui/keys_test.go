@@ -80,6 +80,8 @@ func (o outcome) showsHelp() bool {
 		return m.showHelp
 	case PacksModel:
 		return m.showHelp
+	case pauseScreen:
+		return m.showHelp
 	}
 	return false
 }
@@ -232,7 +234,7 @@ func TestCtrlCQuitsFromEveryScreen(t *testing.T) {
 
 	screens := map[string]Screen{
 		"the menu":                   menu,
-		"a Deck Run's typing screen": send(menu, "enter"),
+		"a paused Typed answer":      send(menu, "enter", "ctrl+c"),
 		"a Deck Run's answer screen": answered(send(menu, "enter")),
 		"a keys-first Deck Run":      New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys)),
 		"Endless Mode, typing":       send(sampleMenu(core.ActivityEndless), "enter"),

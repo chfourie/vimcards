@@ -67,3 +67,23 @@ func TestOnlyALetterOfItsRangeAnswersARangePlaceholder(t *testing.T) {
 		typed(OutcomeMissedIt, "m", "<S-Tab>"),
 	)
 }
+
+func TestAnyRegisterNameAnswersARegPlaceholder(t *testing.T) {
+	card := normal(`"{reg}p`)
+	for _, register := range []string{"a", "z", "A", "Z", "0", "9", `"`, "-", "_", "*", "+", "/", ":", ".", "%", "#", "="} {
+		checkTypings(t, card, typed(OutcomePending, `"`, register), typed(OutcomeGotIt, `"`, register, "p"))
+	}
+	for _, notARegister := range []string{"!", "(", "<Space>", "<Esc>", "<CR>", "<C-r>", "é"} {
+		checkTypings(t, card, typed(OutcomeMissedIt, `"`, notARegister))
+	}
+}
+
+func TestAnyMarkNameAnswersAMarkPlaceholder(t *testing.T) {
+	card := normal("`{mark}")
+	for _, mark := range []string{"a", "z", "A", "Z", "0", "9", "`", "'", `"`, "[", "]", "<", ">", "^", ".", "(", ")", "{", "}"} {
+		checkTypings(t, card, typed(OutcomeGotIt, "`", mark))
+	}
+	for _, notAMark := range []string{"!", "-", "<Space>", "<Esc>", "<CR>", "<C-o>", "é"} {
+		checkTypings(t, card, typed(OutcomeMissedIt, "`", notAMark))
+	}
+}

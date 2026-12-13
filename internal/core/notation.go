@@ -59,9 +59,18 @@ func (s step) takes(pressed key) bool {
 // combination the user chooses, by the name between the braces.
 var placeholders = map[string]step{
 	"char": {fits: typesACharacter},
+	"reg":  {fits: typesALetterDigitOr(registerPunctuation)},
+	"mark": {fits: typesALetterDigitOr(markPunctuation)},
 	"a-z":  {fits: typesOneFrom('a', 'z')},
 	"A-Z":  {fits: typesOneFrom('A', 'Z')},
 }
+
+// Vim names a register or a mark with an ASCII letter, a digit or one of
+// these.
+const (
+	registerPunctuation = `"-_*+/:.%#=~`
+	markPunctuation     = "`'\"[]<>^.(){}"
+)
 
 // typesACharacter reports whether pressed is a key that types one
 // character, Space included, and not a special key such as <Esc> or <C-w>.
@@ -74,6 +83,20 @@ func typesOneFrom(first, last rune) func(key) bool {
 	return func(pressed key) bool {
 		character, ok := characterTyped(pressed)
 		return ok && first <= character && character <= last
+	}
+}
+
+func typesALetterDigitOr(punctuation string) func(key) bool {
+	return func(pressed key) bool {
+		character, ok := characterTyped(pressed)
+		switch {
+		case !ok:
+			return false
+		case 'a' <= character && character <= 'z', 'A' <= character && character <= 'Z', '0' <= character && character <= '9':
+			return true
+		default:
+			return strings.ContainsRune(punctuation, character)
+		}
 	}
 }
 

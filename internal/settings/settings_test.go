@@ -38,6 +38,7 @@ func TestSaveThenLoadRoundTripsLastUsedSettings(t *testing.T) {
 	saved := Settings{
 		Activity:   core.ActivityEndless,
 		FirstSide:  core.FirstSideRandom,
+		Answer:     core.AnswerFlip,
 		Layout:     core.LayoutFlat,
 		Categories: []string{"visual mode", "windows/panes"},
 		Ration:     20,
@@ -55,6 +56,7 @@ func TestSaveThenLoadRoundTripsReferenceActivity(t *testing.T) {
 	saved := Settings{
 		Activity:   core.ActivityReference,
 		FirstSide:  core.FirstSideDescription,
+		Answer:     core.AnswerType,
 		Layout:     core.LayoutTwoPane,
 		Categories: []string{"motions"},
 		Ration:     5,
@@ -72,6 +74,7 @@ func TestSaveThenLoadRoundTripsDailyReviewActivity(t *testing.T) {
 	saved := Settings{
 		Activity:   core.ActivityDailyReview,
 		FirstSide:  core.FirstSideKeys,
+		Answer:     core.AnswerFlip,
 		Layout:     core.LayoutFlat,
 		Categories: []string{"motions"},
 		Ration:     50,
@@ -264,6 +267,7 @@ func TestLoadGivesTheDefaultRationToASettingsFileWrittenBeforeIt(t *testing.T) {
 	want := Settings{
 		Activity:   core.ActivityEndless,
 		FirstSide:  core.FirstSideKeys,
+		Answer:     core.AnswerType,
 		Layout:     core.LayoutTwoPane,
 		Categories: []string{"marks"},
 		Ration:     15,
@@ -325,5 +329,69 @@ func TestLoadOfAFileWrittenBeforePacksDisablesNothing(t *testing.T) {
 	}
 	if s.Activity != core.ActivityEndless || s.FirstSide != core.FirstSideKeys || s.Layout != core.LayoutTwoPane {
 		t.Errorf("existing fields should load unchanged, got %+v", s)
+	}
+}
+
+func TestTheDefaultAnswerIsType(t *testing.T) {
+	if got := Default().Answer; got != core.AnswerType {
+		t.Errorf("default Answer = %q, want %q", got, core.AnswerType)
+	}
+}
+
+func TestSaveThenLoadRoundTripsTheAnswer(t *testing.T) {
+	for _, answer := range []core.Answer{core.AnswerFlip, core.AnswerType} {
+		dir := t.TempDir()
+		saved := Default()
+		saved.Answer = answer
+		if err := Save(dir, saved); err != nil {
+			t.Fatalf("Save returned error: %v", err)
+		}
+		if got := Load(dir); !reflect.DeepEqual(got, saved) {
+			t.Errorf("Load after Save = %+v, want %+v", got, saved)
+		}
+	}
+}
+
+func TestLoadReadsTheAnswerFromAHandWrittenFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte("answer: flip\n"), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if got := Load(dir).Answer; got != core.AnswerFlip {
+		t.Errorf("Answer = %q, want %q", got, core.AnswerFlip)
+	}
+}
+
+func TestLoadOfAFileWrittenBeforeTheAnswerSettingAnswersByTyping(t *testing.T) {
+	dir := t.TempDir()
+	src := "activity: endless\nfirst-side: keys\nlayout: two-pane\nration: 20\ncategories:\n  - marks\n"
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	want := Settings{
+		Activity:   core.ActivityEndless,
+		FirstSide:  core.FirstSideKeys,
+		Answer:     core.AnswerType,
+		Layout:     core.LayoutTwoPane,
+		Categories: []string{"marks"},
+		Ration:     20,
+	}
+	if got := Load(dir); !reflect.DeepEqual(got, want) {
+		t.Errorf("Load of a file with no Answer entry = %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadDegradesAnInvalidAnswerToType(t *testing.T) {
+	dir := t.TempDir()
+	src := "first-side: keys\nanswer: shout\n"
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	s := Load(dir)
+	if s.Answer != core.AnswerType {
+		t.Errorf("an invalid Answer should degrade to %q, got %q", core.AnswerType, s.Answer)
+	}
+	if s.FirstSide != core.FirstSideKeys {
+		t.Errorf("valid first side should survive an invalid Answer, got %q", s.FirstSide)
 	}
 }

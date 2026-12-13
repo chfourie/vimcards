@@ -113,11 +113,7 @@ func (m PacksModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			return m, tea.Quit
 		}
 		if m.showHelp {
-			switch key {
-			case "?", "esc", "q", "space", "enter":
-				m.showHelp = false
-			}
-			return m, nil
+			return m, helpKey(&m.showHelp, key)
 		}
 		if m.confirmingReset {
 			return m.answerReset(key)
@@ -209,16 +205,10 @@ func editorCommand(path string) *exec.Cmd {
 }
 
 func (m PacksModel) View() string {
-	var view string
 	if m.showHelp {
-		view = helpView("packs", packsBindings)
-	} else {
-		view = m.listView()
+		return centred(helpView("packs", packsBindings), m.width, m.height)
 	}
-	if m.width == 0 || m.height == 0 {
-		return view
-	}
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
+	return centred(m.listView(), m.width, m.height)
 }
 
 func (m PacksModel) listView() string {

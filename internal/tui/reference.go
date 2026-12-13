@@ -78,13 +78,7 @@ func (m ReferenceModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case tea.KeyPressMsg:
 		key := controlKey(msg)
 		if m.showHelp {
-			switch key {
-			case "ctrl+c":
-				return m, tea.Quit
-			case "?", "esc", "q", "space", "enter":
-				m.showHelp = false
-			}
-			return m, nil
+			return m, helpKey(&m.showHelp, key)
 		}
 		// While typing a search query, keys feed the query rather than the
 		// navigation bindings.
@@ -450,11 +444,7 @@ func (m ReferenceModel) paneLines(width int) []string {
 
 func (m ReferenceModel) View() string {
 	if m.showHelp {
-		view := helpView("Reference", m.bindings())
-		if m.width == 0 || m.height == 0 {
-			return view
-		}
-		return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
+		return centred(helpView("Reference", m.bindings()), m.width, m.height)
 	}
 	if m.width == 0 || m.height == 0 {
 		return "loading…"

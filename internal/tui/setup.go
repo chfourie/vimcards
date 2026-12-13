@@ -54,9 +54,7 @@ type SetupModel struct {
 
 	answer   core.Answer
 	onAnswer func(answer core.Answer)
-	// terminal is what the terminal can report of a key press, once known.
-	terminal      core.Terminal
-	terminalKnown bool
+	terminal heardTerminal
 
 	dailyIO     DailyReviewIO
 	ration      int
@@ -123,11 +121,6 @@ func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first cor
 // persisting it.
 func (m SetupModel) WithAnswer(answer core.Answer, onAnswer func(core.Answer)) SetupModel {
 	m.answer, m.onAnswer = answer, onAnswer
-	return m
-}
-
-func (m SetupModel) inTerminal(terminal core.Terminal) Screen {
-	m.terminal, m.terminalKnown = terminal, true
 	return m
 }
 
@@ -231,16 +224,12 @@ func (m SetupModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 	case backToMenuMsg:
 		m.reloadProgress()
+	case heardTerminal:
+		m.terminal = msg
 	case tea.KeyPressMsg:
 		key := controlKey(msg)
 		if m.showHelp {
-			switch key {
-			case "ctrl+c":
-				return m, tea.Quit
-			case "?", "esc", "q", "space", "enter":
-				m.showHelp = false
-			}
-			return m, nil
+			return m, helpKey(&m.showHelp, key)
 		}
 		m.notice = ""
 		jumpTop := pressedGG(&m.pendingG, key)
@@ -477,16 +466,10 @@ func (m SetupModel) inScope() core.Deck {
 }
 
 func (m SetupModel) View() string {
-	var view string
 	if m.showHelp {
-		view = helpView("setup", setupBindings)
-	} else {
-		view = m.menuView()
+		return centred(helpView("setup", setupBindings), m.width, m.height)
 	}
-	if m.width == 0 || m.height == 0 {
-		return view
-	}
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
+	return centred(m.menuView(), m.width, m.height)
 }
 
 func (m SetupModel) menuView() string {
@@ -557,11 +540,11 @@ func (m SetupModel) answerRow() string {
 // Activity would drill will flip, once the terminal has had its time to
 // answer.
 func (m SetupModel) flipNote() string {
-	if !m.terminalKnown {
+	if !m.terminal.known {
 		return ""
 	}
 	cards := " cards"
-	flip := core.FlipWarning(m.cardsToDrill(), m.answer, m.activity.DealsFirst(m.first), m.terminal)
+	flip := core.FlipWarning(m.cardsToDrill(), m.answer, m.activity.DealsFirst(m.first), m.terminal.reports)
 	switch flip {
 	case 0:
 		return ""

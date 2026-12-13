@@ -22,19 +22,18 @@ type DailyReviewIO struct {
 // screen's controls over a core.DailyReview, writing Progress after every
 // grade, self-graded or typed, so quitting mid-review loses nothing.
 type DailyReviewModel struct {
-	review        *core.DailyReview
-	save          func(core.Progress) error
-	saveErr       error
-	parent        Screen // the menu to return to on esc; nil when launched directly
-	showHelp      bool
-	keysOffset    int
-	pendingG      bool
-	width, height int
+	drillScreen
+	review     *core.DailyReview
+	save       func(core.Progress) error
+	saveErr    error
+	parent     Screen // the menu to return to on esc; nil when launched directly
+	keysOffset int
+	pendingG   bool
 }
 
 // NewDailyReview returns a TUI model driving the given Daily Review.
 func NewDailyReview(review *core.DailyReview, save func(core.Progress) error) DailyReviewModel {
-	return DailyReviewModel{review: review, save: save}
+	return DailyReviewModel{drillScreen: drillScreen{drill: review}, review: review, save: save}
 }
 
 // StartDailyReview loads the stored Progress and starts today's Daily Review
@@ -49,70 +48,31 @@ func StartDailyReview(deck core.Deck, dailyIO DailyReviewIO, ration int, answer 
 	return NewDailyReview(review, dailyIO.SaveProgress), nil
 }
 
-func (m DailyReviewModel) inTerminal(terminal core.Terminal) Screen {
-	m.review.InTerminal(terminal)
-	return m
-}
-
 func (m DailyReviewModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		m.width, m.height = msg.Width, msg.Height
-	case tea.KeyPressMsg:
-		if m.showHelp {
-			switch controlKey(msg) {
-			case "ctrl+c":
-				return m, tea.Quit
-			case "?", "esc", "q", "space", "enter":
-				m.showHelp = false
-			}
-			return m, nil
-		}
-		if m.review.Done() {
-			return m.updateTodaysKeys(controlKey(msg))
-		}
-		if m.review.AwaitsKeys() {
-			return m.typeKey(msg)
-		}
-		switch controlKey(msg) {
-		case "q", "ctrl+c":
-			return m, tea.Quit
-		case "esc":
-			return m.leave()
-		case "?":
-			m.showHelp = true
-		case "space", "enter":
-			if m.review.ShowsOutcome() {
-				m.review.Next()
-			} else {
-				m.review.Flip()
-			}
-		case "y":
-			m.grade(true)
-		case "n":
-			m.grade(false)
+	if key, pressed := m.endKey(msg, m.review.Done()); pressed {
+		return m.updateTodaysKeys(key)
+	}
+	control := m.control(msg)
+	switch control {
+	case gotItControl:
+		m.grade(true)
+	case missedItControl:
+		m.grade(false)
+	case typedControl:
+		if m.review.ShowsOutcome() {
+			m.saveProgress()
 		}
 	}
-	return m, nil
+	return follow(m, control)
 }
 
 func (m *DailyReviewModel) grade(gotIt bool) {
-	if !m.review.Grade(gotIt) {
-		return
+	if m.review.Grade(gotIt) {
+		m.saveProgress()
 	}
-	m.saveErr = m.save(m.review.Progress())
 }
 
-// typeKey handles a key press on the typing screen, writing Progress as soon
-// as the Typed answer is got or missed.
-func (m DailyReviewModel) typeKey(msg tea.KeyPressMsg) (Screen, tea.Cmd) {
-	next, cmd := typingScreenKey(m, m.review, msg)
-	if !m.review.ShowsOutcome() {
-		return next, cmd
-	}
-	m.saveErr = m.save(m.review.Progress())
-	return m, cmd
-}
+func (m *DailyReviewModel) saveProgress() { m.saveErr = m.save(m.review.Progress()) }
 
 func (m DailyReviewModel) leave() (Screen, tea.Cmd) {
 	if m.parent != nil {
@@ -122,28 +82,21 @@ func (m DailyReviewModel) leave() (Screen, tea.Cmd) {
 }
 
 func (m DailyReviewModel) View() string {
-	var view string
 	switch {
 	case m.showHelp:
-		view = m.helpOverlay()
+		return m.centred(m.helpOverlay())
 	case m.review.Done():
-		view = m.todaysKeysView()
+		return m.centred(m.todaysKeysView())
 	default:
-		view = m.cardView()
+		return m.centred(m.cardView())
 	}
-	if m.width == 0 || m.height == 0 {
-		return view
-	}
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
 }
-
-func (m DailyReviewModel) windowSize() (width, height int) { return m.width, m.height }
 
 func (m DailyReviewModel) helpOverlay() string {
 	if m.review.Done() {
 		return helpView("Today's keys", m.todaysKeysBindings())
 	}
-	return helpView("Daily Review", withLeave(withTypedAnswers(m.review, deckRunBindings), m.parent != nil))
+	return m.help("Daily Review", deckRunBindings, menuWhen(m.parent != nil))
 }
 
 func (m DailyReviewModel) header() string {
@@ -154,16 +107,7 @@ func (m DailyReviewModel) cardView() string {
 	card, _ := m.review.Current()
 	sep := faintStyle.Render("   ·   ")
 
-	face := descriptionFace(card)
-	hint := keyHint("space/enter", "flip") + sep
-	if m.review.Flipped() {
-		face = keysFace(card)
-		hint = keyHint("y", "got it") + sep + keyHint("n", "missed it") + sep
-	}
-	hint += keyHint("?", "help") + sep + leaveHint(m.parent != nil)
-	if typedFace, typedHint, typed := typedAnswerCard(m.review, card, menuWhen(m.parent != nil)); typed {
-		face, hint = typedFace, typedHint
-	}
+	face, hint := m.cardFace(card, menuWhen(m.parent != nil))
 
 	kind := faintStyle.Render("review")
 	if m.review.CurrentIsNew() {

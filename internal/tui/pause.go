@@ -10,11 +10,10 @@ import (
 // every other key is answer input. Nothing here grades the card.
 type pauseScreen struct {
 	paused   pausableScreen
-	drill    pausableDrill
 	showHelp bool
 }
 
-// pausableScreen is a drill screen whose typing screen can be paused.
+// pausableScreen is a drill's Screen, whose typing screen can be paused.
 type pausableScreen interface {
 	Screen
 	// leave backs out of the drill, as the screen's own esc does wherever
@@ -22,16 +21,7 @@ type pausableScreen interface {
 	leave() (Screen, tea.Cmd)
 	// helpOverlay is the screen's `?` help.
 	helpOverlay() string
-	// windowSize is the size the screen draws itself at, zero when unknown.
-	windowSize() (width, height int)
-}
-
-// pausableDrill is a drill whose pending Typed answer can be given up for a
-// flip of the card. Every core drill that takes Typed answers is one.
-type pausableDrill interface {
-	typedDrill
-	FlipInstead()
-	SelfGrades() bool
+	shared() drillScreen
 }
 
 func (p pauseScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
@@ -39,20 +29,15 @@ func (p pauseScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if !ok {
 		return p.passOn(msg)
 	}
+	key := controlKey(press)
 	if p.showHelp {
-		switch controlKey(press) {
-		case "ctrl+c":
-			return p, tea.Quit
-		case "?", "esc", "q", "space", "enter":
-			p.showHelp = false
-		}
-		return p, nil
+		return p, helpKey(&p.showHelp, key)
 	}
-	switch controlKey(press) {
+	switch key {
 	case "enter":
 		return p.paused, nil
 	case "f":
-		p.drill.FlipInstead()
+		p.paused.shared().drill.FlipInstead()
 		return p.paused, nil
 	case "esc":
 		return p.paused.leave()
@@ -100,13 +85,9 @@ func pauseView(selfGrades bool) string {
 }
 
 func (p pauseScreen) View() string {
-	view := pauseView(p.drill.SelfGrades())
+	shared := p.paused.shared()
 	if p.showHelp {
-		view = p.paused.helpOverlay()
+		return shared.centred(p.paused.helpOverlay())
 	}
-	width, height := p.paused.windowSize()
-	if width == 0 || height == 0 {
-		return view
-	}
-	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, view)
+	return shared.centred(pauseView(shared.drill.SelfGrades()))
 }

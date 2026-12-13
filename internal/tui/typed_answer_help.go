@@ -15,7 +15,7 @@ var typedAnswerBindings = []binding{
 
 // withTypedAnswers returns base, a drill's help bindings, under the help on
 // Typed answers when drill takes them, and base alone when it takes none.
-func withTypedAnswers(drill interface{ TakesTypedAnswers() bool }, base []binding) []binding {
+func withTypedAnswers(drill drill, base []binding) []binding {
 	if !drill.TakesTypedAnswers() {
 		return base
 	}

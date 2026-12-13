@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
 
@@ -120,6 +121,27 @@ var helpBoxStyle = lipgloss.NewStyle().
 	Border(lipgloss.RoundedBorder()).
 	BorderForeground(faint).
 	Padding(1, 4)
+
+// helpKey handles a key press while a help overlay is up: ctrl+c quits, and
+// each of the keys that closes the overlay closes it.
+func helpKey(showHelp *bool, key string) tea.Cmd {
+	switch key {
+	case "ctrl+c":
+		return tea.Quit
+	case "?", "esc", "q", "space", "enter":
+		*showHelp = false
+	}
+	return nil
+}
+
+// centred places view in the middle of a window of that size, or returns it
+// as it is while the size is unknown.
+func centred(view string, width, height int) string {
+	if width == 0 || height == 0 {
+		return view
+	}
+	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, view)
+}
 
 // helpView renders the `?` overlay: every control for the current screen,
 // keys picked out against dim action text, in a rounded box matching the

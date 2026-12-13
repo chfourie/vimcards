@@ -63,6 +63,10 @@ func (t *typedAnswering) showNothing() {
 // otherwise it is flipped and Self-graded.
 func (t *typedAnswering) AnsweredByTyping() bool { return t.matcher != nil }
 
+// TakesTypedAnswers reports whether the drill takes Typed answers at all,
+// whatever the current card.
+func (t *typedAnswering) TakesTypedAnswers() bool { return t.enabled }
+
 // TypedAnswer is the Typed answer to the current card so far. It stays
 // pending, with nothing typed, on a card that is flipped.
 func (t *typedAnswering) TypedAnswer() TypedAnswer {

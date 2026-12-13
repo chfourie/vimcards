@@ -182,7 +182,7 @@ func (m Model) View() string {
 func (m Model) windowSize() (width, height int) { return m.width, m.height }
 
 func (m Model) helpOverlay() string {
-	return helpView(m.name, withLeaveTo(deckRunBindings, m.backTo()))
+	return helpView(m.name, withLeaveTo(withTypedAnswers(m.run, deckRunBindings), m.backTo()))
 }
 
 func (m Model) header() string {

@@ -67,13 +67,14 @@ func main() {
 		fail(err)
 	}
 
-	d, deckPath, seeded, err := deck.Load(configDir)
+	loaded, err := deck.Load(configDir)
 	if err != nil {
 		fail(err)
 	}
-	if seeded {
-		fmt.Printf("vimcards: created your deck at %s\n", deckPath)
+	if loaded.Notice != "" {
+		fmt.Printf("vimcards: %s\n", loaded.Notice)
 	}
+	d := loaded.Deck
 
 	// Pre-fill from the last-used settings, degrading a saved scope that
 	// names categories no longer in the deck back towards the whole deck.
@@ -193,7 +194,7 @@ func main() {
 }
 
 // runWeb is the `vimcards web` subcommand: it serves the browser frontend
-// over the same deck file and settings as the TUI, and opens the browser.
+// over the same Packs and settings as the TUI, and opens the browser.
 func runWeb(args []string) {
 	fs := flag.NewFlagSet("vimcards web", flag.ExitOnError)
 	port := fs.Int("port", 0, "port to serve on (default: a free ephemeral port)")

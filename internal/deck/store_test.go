@@ -3,8 +3,11 @@ package deck
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/chfourie/vimcards/internal/core"
 )
 
 func TestConfigDirHonorsXDGConfigHome(t *testing.T) {
@@ -31,130 +34,302 @@ func TestConfigDirFallsBackToDotConfig(t *testing.T) {
 	}
 }
 
-func TestLoadSeedsStarterDeckOnFirstRun(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "vimcards") // does not exist yet
-
-	d, path, seeded, err := Load(dir)
-	if err != nil {
-		t.Fatalf("Load returned error: %v", err)
-	}
-	if !seeded {
-		t.Error("seeded = false on first run, want true")
-	}
-	if path != filepath.Join(dir, FileName) {
-		t.Errorf("path = %q, want %q", path, filepath.Join(dir, FileName))
-	}
-	if len(d) == 0 {
-		t.Fatal("Load returned an empty deck on first run")
-	}
-
-	written, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("expected deck file to be written to %s: %v", path, err)
-	}
-	if string(written) != string(starterYAML) {
-		t.Error("written deck file does not match the embedded starter deck")
-	}
-}
-
-func TestLoadDoesNotOverwriteAnExistingDeck(t *testing.T) {
-	dir := t.TempDir()
-	custom := "cards:\n  - mode: normal\n    description: My own card\n    keys: gg\n"
-	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(custom), 0o644); err != nil {
+func writePack(t *testing.T, configDir, name, content string) string {
+	t.Helper()
+	dir := filepath.Join(configDir, PacksDirName)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("setup: %v", err)
 	}
+	path := filepath.Join(dir, name+".yaml")
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	return path
+}
 
-	d, _, seeded, err := Load(dir)
+func TestLoadSeedsTheVimPackOnFirstRun(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "vimcards") // does not exist yet
+
+	loaded, err := Load(dir)
 	if err != nil {
 		t.Fatalf("Load returned error: %v", err)
 	}
-	if seeded {
-		t.Error("seeded = true for an existing deck file, want false")
+
+	packsDir := filepath.Join(dir, "packs")
+	if loaded.PacksDir != packsDir {
+		t.Errorf("PacksDir = %q, want %q", loaded.PacksDir, packsDir)
 	}
-	if len(d) != 1 || d[0].Description != "My own card" {
-		t.Fatalf("Load did not read the existing user deck, got %+v", d)
+	shipped, err := Shipped("vim")
+	if err != nil {
+		t.Fatalf("shipped vim Pack is invalid: %v", err)
+	}
+	if len(loaded.Deck) != len(shipped.Cards) {
+		t.Errorf("Deck has %d cards, want the shipped vim Pack's %d", len(loaded.Deck), len(shipped.Cards))
+	}
+	wantPacks := []PackInfo{{Name: "vim", Layer: core.LayerBase, Cards: len(shipped.Cards)}}
+	if !slices.Equal(loaded.Packs, wantPacks) {
+		t.Errorf("Packs = %+v, want %+v", loaded.Packs, wantPacks)
+	}
+	if !strings.Contains(loaded.Notice, packsDir) {
+		t.Errorf("first-run notice should say where the Packs live, got %q", loaded.Notice)
 	}
 
-	// Loading again must still not touch the file.
-	if _, _, seeded, err := Load(dir); err != nil || seeded {
-		t.Fatalf("second Load: seeded=%v err=%v, want seeded=false err=nil", seeded, err)
-	}
-	onDisk, err := os.ReadFile(filepath.Join(dir, FileName))
+	seeded, err := os.ReadFile(filepath.Join(packsDir, "vim.yaml"))
 	if err != nil {
-		t.Fatalf("could not read deck file: %v", err)
+		t.Fatalf("expected the vim Pack file to be written: %v", err)
 	}
-	if string(onDisk) != custom {
-		t.Error("existing deck file was overwritten")
+	reparsed, err := core.ParsePack("vim", core.LayerBase, seeded)
+	if err != nil || len(reparsed.Cards) != len(shipped.Cards) {
+		t.Errorf("seeded vim Pack file does not hold the shipped vim Pack (err=%v)", err)
 	}
 }
 
-func TestLoadReflectsUserEditsAcrossRuns(t *testing.T) {
+func TestLoadReadsTheUsersEditedVimPackWithoutReseeding(t *testing.T) {
 	dir := t.TempDir()
-
-	if _, _, _, err := Load(dir); err != nil {
+	if _, err := Load(dir); err != nil {
 		t.Fatalf("initial seeding Load: %v", err)
 	}
 
 	edited := "cards:\n  - mode: insert\n    description: Leave insert mode\n    keys: <Esc>\n"
-	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(edited), 0o644); err != nil {
-		t.Fatalf("simulating a user edit: %v", err)
-	}
+	path := writePack(t, dir, "vim", edited)
 
-	d, _, seeded, err := Load(dir)
+	for run := 1; run <= 2; run++ {
+		loaded, err := Load(dir)
+		if err != nil {
+			t.Fatalf("Load %d after edit returned error: %v", run, err)
+		}
+		if len(loaded.Deck) != 1 || loaded.Deck[0].Keys != "<Esc>" {
+			t.Fatalf("Load %d did not reflect the user's edit, got %d cards", run, len(loaded.Deck))
+		}
+		if loaded.Notice != "" {
+			t.Errorf("Load %d gave notice %q, want none once the Packs exist", run, loaded.Notice)
+		}
+	}
+	onDisk, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("Load after edit returned error: %v", err)
+		t.Fatalf("could not read the vim Pack file: %v", err)
 	}
-	if seeded {
-		t.Error("seeded = true after user had already edited the deck, want false")
-	}
-	if len(d) != 1 || d[0].Keys != "<Esc>" {
-		t.Fatalf("Load did not reflect the user's edit, got %+v", d)
+	if string(onDisk) != edited {
+		t.Error("the user's vim Pack file was overwritten")
 	}
 }
 
-func TestLoadRejectsMalformedYAMLWithPathInError(t *testing.T) {
+func TestLoadMovesALegacyDeckFileToBecomeTheVimPack(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, FileName), []byte("cards: [::"), 0o644); err != nil {
+	legacy := "cards:\n  - mode: normal\n    description: My own card\n    keys: gg\n"
+	legacyPath := filepath.Join(dir, "deck.yaml")
+	if err := os.WriteFile(legacyPath, []byte(legacy), 0o644); err != nil {
 		t.Fatalf("setup: %v", err)
 	}
 
-	_, _, _, err := Load(dir)
-	if err == nil {
-		t.Fatal("expected error for malformed YAML, got nil")
+	loaded, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load returned error: %v", err)
 	}
-	if !strings.Contains(err.Error(), filepath.Join(dir, FileName)) {
-		t.Errorf("error should name the deck file path, got: %v", err)
+
+	if len(loaded.Deck) != 1 || loaded.Deck[0].Description != "My own card" || loaded.Deck[0].Pack != "vim" {
+		t.Errorf("Deck has %d cards, want the legacy deck's one card, from the vim Pack", len(loaded.Deck))
+	}
+	wantPacks := []PackInfo{{Name: "vim", Layer: core.LayerBase, Cards: 1}}
+	if !slices.Equal(loaded.Packs, wantPacks) {
+		t.Errorf("Packs = %+v, want %+v", loaded.Packs, wantPacks)
+	}
+	moved, err := os.ReadFile(filepath.Join(dir, "packs", "vim.yaml"))
+	if err != nil || string(moved) != legacy {
+		t.Errorf("vim Pack file should hold the legacy deck verbatim (err=%v)", err)
+	}
+	if _, err := os.Stat(legacyPath); !os.IsNotExist(err) {
+		t.Errorf("legacy deck file should be gone after the move, stat err = %v", err)
+	}
+	if !strings.Contains(loaded.Notice, "Tiers") || !strings.Contains(loaded.Notice, filepath.Join(dir, "packs", "vim.yaml")) {
+		t.Errorf("migration notice should name the new file and say it carries no Tiers, got %q", loaded.Notice)
+	}
+
+	again, err := Load(dir)
+	if err != nil {
+		t.Fatalf("second Load returned error: %v", err)
+	}
+	if again.Notice != "" {
+		t.Errorf("migration notice should appear once, second Load gave %q", again.Notice)
 	}
 }
 
-func TestLoadRejectsUnknownModeWithOffendingCardNamed(t *testing.T) {
+func TestLoadIgnoresALegacyDeckFileOnceThePacksDirectoryExists(t *testing.T) {
 	dir := t.TempDir()
-	src := "cards:\n  - mode: normal\n    description: ok\n    keys: k\n  - mode: turbo\n    description: bad\n    keys: b\n"
-	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+	writePack(t, dir, "vim", "cards:\n  - mode: normal\n    description: Pack card\n    keys: w\n")
+	legacy := "cards:\n  - mode: normal\n    description: Legacy card\n    keys: gg\n"
+	legacyPath := filepath.Join(dir, "deck.yaml")
+	if err := os.WriteFile(legacyPath, []byte(legacy), 0o644); err != nil {
 		t.Fatalf("setup: %v", err)
 	}
 
-	_, _, _, err := Load(dir)
-	if err == nil {
-		t.Fatal("expected error for unknown mode, got nil")
+	loaded, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load returned error: %v", err)
 	}
-	if !strings.Contains(err.Error(), "card 2") || !strings.Contains(err.Error(), "turbo") {
-		t.Errorf("error should identify the offending card and mode, got: %v", err)
+	if len(loaded.Deck) != 1 || loaded.Deck[0].Description != "Pack card" {
+		t.Errorf("Deck should hold only the vim Pack's card, got %d cards", len(loaded.Deck))
+	}
+	if loaded.Notice != "" {
+		t.Errorf("notice = %q, want none", loaded.Notice)
+	}
+	if onDisk, err := os.ReadFile(legacyPath); err != nil || string(onDisk) != legacy {
+		t.Errorf("legacy deck file should be left untouched (err=%v)", err)
 	}
 }
 
-func TestLoadRejectsCardMissingDescriptionOrKeys(t *testing.T) {
+func TestLoadLayersAHandWrittenPackOverTheVimPack(t *testing.T) {
 	dir := t.TempDir()
-	src := "cards:\n  - mode: normal\n    keys: k\n"
-	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(src), 0o644); err != nil {
+	writePack(t, dir, "vim", `
+cards:
+  - mode: normal
+    description: Substitute a character
+    keys: s
+  - mode: normal
+    description: Rename symbol
+    keys: grn
+  - mode: normal
+    description: Next word
+    keys: w
+    tier: essential
+`)
+	writePack(t, dir, "mine", `
+hides:
+  - mode: normal
+    keys: grn
+cards:
+  - mode: normal
+    description: Flash jump
+    keys: s
+`)
+
+	loaded, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load returned error: %v", err)
+	}
+
+	type dealtCard struct {
+		pack, keys, description string
+		tier                    core.Tier
+	}
+	var got []dealtCard
+	for _, c := range loaded.Deck {
+		got = append(got, dealtCard{c.Pack, c.Keys, c.Description, c.Tier})
+	}
+	want := []dealtCard{
+		{"vim", "w", "Next word", core.TierEssential},
+		{"mine", "s", "Flash jump", core.TierUseful},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("Deck = %+v, want %+v", got, want)
+	}
+
+	wantPacks := []PackInfo{
+		{Name: "vim", Layer: core.LayerBase, Cards: 3},
+		{Name: "mine", Layer: core.LayerOwn, Cards: 1},
+	}
+	if !slices.Equal(loaded.Packs, wantPacks) {
+		t.Errorf("Packs = %+v, want %+v", loaded.Packs, wantPacks)
+	}
+}
+
+func TestLoadListsOwnPacksByNameAndIgnoresFilesThatAreNotPacks(t *testing.T) {
+	dir := t.TempDir()
+	oneCard := func(keys string) string {
+		return "cards:\n  - mode: normal\n    description: d\n    keys: " + keys + "\n"
+	}
+	writePack(t, dir, "zed", oneCard("z"))
+	writePack(t, dir, "vim", oneCard("v"))
+	writePack(t, dir, "alpha", oneCard("a"))
+	packsDir := filepath.Join(dir, "packs")
+	for name, content := range map[string]string{
+		"vim.yaml.bak": "cards: [::",
+		"notes.txt":    "not a Pack",
+		".yaml":        "cards: [::",
+	} {
+		if err := os.WriteFile(filepath.Join(packsDir, name), []byte(content), 0o644); err != nil {
+			t.Fatalf("setup: %v", err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(packsDir, "folder.yaml"), 0o755); err != nil {
 		t.Fatalf("setup: %v", err)
 	}
 
-	_, _, _, err := Load(dir)
-	if err == nil {
-		t.Fatal("expected error for missing description, got nil")
+	loaded, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load returned error: %v", err)
 	}
-	if !strings.Contains(err.Error(), "card 1") || !strings.Contains(err.Error(), "description") {
-		t.Errorf("error should identify the offending card and missing field, got: %v", err)
+	wantPacks := []PackInfo{
+		{Name: "vim", Layer: core.LayerBase, Cards: 1},
+		{Name: "alpha", Layer: core.LayerOwn, Cards: 1},
+		{Name: "zed", Layer: core.LayerOwn, Cards: 1},
+	}
+	if !slices.Equal(loaded.Packs, wantPacks) {
+		t.Errorf("Packs = %+v, want %+v", loaded.Packs, wantPacks)
+	}
+}
+
+func TestLoadRejectsAMalformedPackWithItsPathInTheError(t *testing.T) {
+	cases := map[string]struct {
+		content string
+		want    []string
+	}{
+		"malformed YAML":      {"cards: [::", nil},
+		"unknown mode":        {"cards:\n  - mode: normal\n    description: ok\n    keys: k\n  - mode: turbo\n    description: bad\n    keys: b\n", []string{"card 2", "turbo"}},
+		"missing description": {"cards:\n  - mode: normal\n    keys: k\n", []string{"card 1", "description"}},
+		"unknown tier":        {"cards:\n  - mode: normal\n    description: d\n    keys: k\n    tier: vital\n", []string{"card 1", "vital"}},
+		"malformed hide":      {"hides:\n  - mode: normal\n", []string{"hide 1", "keys"}},
+	}
+	for name, c := range cases {
+		dir := t.TempDir()
+		writePack(t, dir, "vim", "cards:\n  - mode: normal\n    description: fine\n    keys: w\n")
+		broken := writePack(t, dir, "mine", c.content)
+
+		_, err := Load(dir)
+		if err == nil {
+			t.Errorf("%s: expected error, got nil", name)
+			continue
+		}
+		for _, want := range append(c.want, broken) {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: error should contain %q, got: %v", name, want, err)
+			}
+		}
+	}
+}
+
+func TestLoadRejectsASameLayerClashNamingBothPacks(t *testing.T) {
+	dir := t.TempDir()
+	writePack(t, dir, "vim", "cards:\n  - mode: normal\n    description: fine\n    keys: w\n")
+	writePack(t, dir, "home", "cards:\n  - mode: normal\n    description: home\n    keys: gd\n")
+	writePack(t, dir, "work", "cards:\n  - mode: normal\n    description: work\n    keys: gd\n")
+
+	_, err := Load(dir)
+	if err == nil {
+		t.Fatal("expected a same-layer clash error, got nil")
+	}
+	for _, want := range []string{"home", "work", "normal", "gd", filepath.Join(dir, "packs")} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error should contain %q, got: %v", want, err)
+		}
+	}
+}
+
+func TestLoadRejectsAPacksDirectoryWithNoCards(t *testing.T) {
+	dir := t.TempDir()
+	packsDir := filepath.Join(dir, "packs")
+	if err := os.MkdirAll(packsDir, 0o755); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	_, err := Load(dir)
+	if err == nil {
+		t.Fatal("expected an error for an empty packs directory, got nil")
+	}
+	if !strings.Contains(err.Error(), packsDir) {
+		t.Errorf("error should name the packs directory, got: %v", err)
+	}
+	if entries, _ := os.ReadDir(packsDir); len(entries) != 0 {
+		t.Error("an existing packs directory must not be re-seeded")
 	}
 }

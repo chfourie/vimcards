@@ -549,14 +549,14 @@ body.sl-done .sl-mode { background: var(--good); }
   <section id="screen-error" hidden>
     <div class="error-title">deck error</div>
     <div class="error-box" id="error-message"></div>
-    <p class="error-hint">Fix the deck file in your editor, then retry. The message above points at the exact card.</p>
+    <p class="error-hint">Fix the Pack file in your editor, then retry. The message above points at the exact file and card.</p>
     <div><button class="kbtn primary" id="btn-retry"><kbd>⏎</kbd><span>Retry</span></button></div>
   </section>
 
   <section id="screen-setup" hidden>
     <h1 class="sr-only">Set up your drill</h1>
     <p class="setup-intro">Set up your drill — flip each card and test your recall.
-      Your deck lives in a plain YAML file: edit it in vim, and the next drill picks it up.</p>
+      Your Deck is built from plain YAML Pack files: edit one in vim, and the next drill picks it up.</p>
 
     <div class="field">
       <span class="label" id="lbl-activity">Activity</span>
@@ -1056,7 +1056,7 @@ function updateStatusline() {
   const body = document.body;
   body.classList.toggle("sl-done", screen === "done");
   const mode = $("#sl-mode"), seg = $("#sl-seg"), right = $("#sl-right");
-  $("#sl-path").textContent = shortPath(setup && setup.deckPath);
+  $("#sl-path").textContent = shortPath(setup && setup.packsDir);
 
   if (screen === "drill" && state && state.face) {
     body.dataset.mode = state.face.mode;

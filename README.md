@@ -120,9 +120,10 @@ Everywhere else `<C-c>` quits, as it always has.
 ### Terminal support
 
 To hear every key exactly, vimcards uses the kitty keyboard protocol, which
-it asks the terminal for at startup. Ghostty, iTerm2, kitty and WezTerm have
-it. macOS Terminal.app does not. A terminal that does not answer is taken not
-to have it.
+it asks the terminal for at startup. Ghostty, iTerm2 and kitty have it.
+WezTerm has it only once `enable_kitty_keyboard = true` is set in its
+configuration; it is off there by default. macOS Terminal.app does not have
+it. A terminal that does not answer is taken not to have it.
 
 Without the protocol a terminal cannot report some keys as the key you
 pressed, so a card whose combination needs one of those keys falls back to

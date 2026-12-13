@@ -258,6 +258,8 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.deckRun, s.endless = nil, nil
+	// The browser cannot hear every key (ADR-0005), so its drills flip
+	// whatever the saved Answer setting, which is left as it was above.
 	if activity == core.ActivityEndless {
 		s.endless = core.NewEndlessRun(scoped, src, first, core.AnswerFlip)
 	} else {

@@ -156,7 +156,6 @@ func main() {
 		if err != nil {
 			fail(err)
 		}
-		saveLastUsed(configDir, chosen)
 		switch chosen.Activity {
 		case core.ActivityDailyReview:
 			review, err := tui.StartDailyReview(d, dailyIO, chosen.Ration, src)
@@ -177,6 +176,7 @@ func main() {
 		default:
 			model = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide))
 		}
+		saveLastUsed(configDir, chosen)
 	} else {
 		model = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Layout,
 			lastUsed.Categories,

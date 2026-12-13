@@ -12,7 +12,11 @@ import (
 // C, A, S, D.
 type key string
 
-const spaceKey key = "<Space>"
+const (
+	spaceKey key = "<Space>"
+	tabKey   key = "<Tab>"
+	enterKey key = "<CR>"
+)
 
 // sameKeys names the keys that count as another key: Vim cannot tell the two
 // apart, though a terminal with the kitty keyboard protocol can.
@@ -78,11 +82,13 @@ var placeholders = map[string]step{
 	"count": {fits: typesOneOf(digits), repeats: true},
 }
 
-// typesACharacter reports whether pressed is a key that types one
-// character, Space included, and not a special key such as <Esc> or <C-w>.
+// typesACharacter reports whether pressed is a key Vim takes as the
+// character of f{char} or r{char}: one that types a character, Space
+// included, or <Tab> or <CR>. No other special key is one, <Esc> least of
+// all, which stays the way to give a card up.
 func typesACharacter(pressed key) bool {
 	_, ok := characterTyped(pressed)
-	return ok
+	return ok || pressed == tabKey || pressed == enterKey
 }
 
 func typesOneOf(characters string) func(key) bool {

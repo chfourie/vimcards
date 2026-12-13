@@ -1,6 +1,9 @@
 package core
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // typing is one Typed answer in a table: the keys typed, each one key press
 // in card notation, and the outcome they come to.
@@ -40,9 +43,29 @@ func TestAnySingleCharacterAnswersACharPlaceholder(t *testing.T) {
 	)
 }
 
+func TestTabAndEnterAnswerACharPlaceholderAsTheyDoInVim(t *testing.T) {
+	for _, card := range []Card{normal("f{char}"), normal("r{char}")} {
+		operator := card.Keys[:1]
+		checkTypings(t, card,
+			typed(OutcomeGotIt, operator, "<Tab>"),
+			typed(OutcomeGotIt, operator, "<CR>"),
+			typed(OutcomeGotIt, operator, "<C-m>"),
+		)
+	}
+}
+
 func TestAKeyThatTypesNoCharacterDoesNotAnswerACharPlaceholder(t *testing.T) {
-	for _, special := range []string{"<Esc>", "<C-[>", "<CR>", "<Tab>", "<BS>", "<C-w>", "<A-j>", "<Up>", "<F5>"} {
+	for _, special := range []string{"<Esc>", "<C-[>", "<BS>", "<C-i>", "<C-h>", "<C-w>", "<A-j>", "<S-Tab>", "<S-CR>", "<Up>", "<F5>"} {
 		checkTypings(t, normal("f{char}"), typed(OutcomeMissedIt, "f", special))
+	}
+}
+
+func TestTabAndEnterAnswerNoOtherOneKeyPlaceholder(t *testing.T) {
+	for _, card := range []Card{normal(`"{reg}p`), normal("`{mark}"), normal("m{a-z}"), normal("m{A-Z}"), normal("{count}j")} {
+		before, _, _ := strings.Cut(card.Keys, "{")
+		for _, special := range []string{"<Tab>", "<CR>"} {
+			checkTypings(t, card, typed(OutcomeMissedIt, append(keyPresses(before), special)...))
+		}
 	}
 }
 

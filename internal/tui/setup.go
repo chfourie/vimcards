@@ -198,8 +198,9 @@ func (m SetupModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case backToMenuMsg:
 		m.reloadProgress()
 	case tea.KeyPressMsg:
+		key := controlKey(msg)
 		if m.showHelp {
-			switch controlKey(msg) {
+			switch key {
 			case "ctrl+c":
 				return m, tea.Quit
 			case "?", "esc", "q", "space", "enter":
@@ -208,8 +209,8 @@ func (m SetupModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			return m, nil
 		}
 		m.notice = ""
-		jumpTop := pressedGG(&m.pendingG, controlKey(msg))
-		switch controlKey(msg) {
+		jumpTop := pressedGG(&m.pendingG, key)
+		switch key {
 		case "q", "esc", "ctrl+c":
 			return m, tea.Quit
 		case "?":

@@ -76,8 +76,9 @@ func (m ReferenceModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case tea.KeyPressMsg:
+		key := controlKey(msg)
 		if m.showHelp {
-			switch controlKey(msg) {
+			switch key {
 			case "ctrl+c":
 				return m, tea.Quit
 			case "?", "esc", "q", "space", "enter":
@@ -85,7 +86,6 @@ func (m ReferenceModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			}
 			return m, nil
 		}
-		key := controlKey(msg)
 		// While typing a search query, keys feed the query rather than the
 		// navigation bindings.
 		if m.searching {

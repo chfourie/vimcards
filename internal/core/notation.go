@@ -41,38 +41,73 @@ var characterNames = map[string]string{"lt": "<", "bar": "|", "bslash": `\`}
 // Vim reads M as A.
 const modifierOrder = "CASD"
 
-// readCombination reads a key combination in card notation as the keys to
-// press, in order. It reports false for a combination it cannot read that
-// way: one with a placeholder in braces, such as f{char}, or one naming a
-// key vimcards does not know, such as <Plug>.
-func readCombination(notation string) (keys []key, ok bool) {
+// step is one thing a combination asks the user to type: a key, or a
+// placeholder that any one fitting key answers.
+type step struct {
+	key  key
+	fits func(key) bool
+}
+
+func (s step) takes(pressed key) bool {
+	if s.fits != nil {
+		return s.fits(pressed)
+	}
+	return s.key == pressed
+}
+
+// placeholders holds what card notation writes in braces for a part of the
+// combination the user chooses, by the name between the braces.
+var placeholders = map[string]step{
+	"char": {fits: typesACharacter},
+}
+
+// typesACharacter reports whether pressed is a key that types one
+// character, Space included, and not a special key such as <Esc> or <C-w>.
+func typesACharacter(pressed key) bool {
+	return pressed == spaceKey || utf8.RuneCountInString(string(pressed)) == 1
+}
+
+// readCombination reads a key combination in card notation as the steps to
+// type, in order. It reports false for a combination it cannot read that
+// way: one with a placeholder it does not know, such as d{motion}, or one
+// naming a key vimcards does not know, such as <Plug>.
+func readCombination(notation string) (steps []step, ok bool) {
 	for rest := notation; rest != ""; {
-		if startsWithPlaceholder(rest) {
-			return nil, false
+		if name, length := readPlaceholder(rest); length > 0 {
+			placeholder, known := placeholders[name]
+			if !known {
+				return nil, false
+			}
+			steps = append(steps, placeholder)
+			rest = rest[length:]
+			continue
 		}
 		next, length, ok := readNextKey(rest)
 		if !ok {
 			return nil, false
 		}
-		keys = append(keys, next)
+		steps = append(steps, step{key: next})
 		rest = rest[length:]
 	}
-	return keys, len(keys) > 0
+	return steps, len(steps) > 0
 }
 
-// startsWithPlaceholder reports whether notation starts with a name in
-// braces, such as {char} or {a-z}, and not with the key { itself.
-func startsWithPlaceholder(notation string) bool {
+// readPlaceholder reads the placeholder notation starts with: a name in
+// braces, such as {char} or {a-z}, and not the key { itself. It reports the
+// name and how many bytes of notation spell the placeholder, 0 when notation
+// starts with something else.
+func readPlaceholder(notation string) (name string, length int) {
 	closing := strings.IndexByte(notation, '}')
 	if notation[0] != '{' || closing < 2 {
-		return false
+		return "", 0
 	}
-	for _, char := range notation[1:closing] {
+	name = notation[1:closing]
+	for _, char := range name {
 		if char != '-' && !unicode.IsLetter(char) {
-			return false
+			return "", 0
 		}
 	}
-	return true
+	return name, closing + 1
 }
 
 // readKey reads typed, one key press in card notation. Anything else is a

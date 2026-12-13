@@ -4,8 +4,8 @@ package core
 // combination and every Alternate at once.
 type matcher struct {
 	// remaining holds, for each combination the keys typed so far fit, the
-	// keys still to type.
-	remaining [][]key
+	// steps still to type.
+	remaining [][]step
 }
 
 // newMatcher starts a Typed answer to card. It reports false when the card
@@ -16,10 +16,10 @@ func newMatcher(card Card) (m *matcher, typeable bool) {
 	if !ok {
 		return nil, false
 	}
-	remaining := [][]key{canonical}
+	remaining := [][]step{canonical}
 	for _, alternate := range card.Alternates {
-		if keys, ok := readCombination(alternate); ok {
-			remaining = append(remaining, keys)
+		if steps, ok := readCombination(alternate); ok {
+			remaining = append(remaining, steps)
 		}
 	}
 	return &matcher{remaining: remaining}, true
@@ -30,15 +30,15 @@ func newMatcher(card Card) (m *matcher, typeable bool) {
 // none, pending otherwise.
 func (m *matcher) press(typed string) Outcome {
 	pressed := readKey(typed)
-	var fitting [][]key
-	for _, keys := range m.remaining {
-		if keys[0] != pressed {
+	var fitting [][]step
+	for _, steps := range m.remaining {
+		if !steps[0].takes(pressed) {
 			continue
 		}
-		if len(keys) == 1 {
+		if len(steps) == 1 {
 			return OutcomeGotIt
 		}
-		fitting = append(fitting, keys[1:])
+		fitting = append(fitting, steps[1:])
 	}
 	m.remaining = fitting
 	if len(fitting) == 0 {

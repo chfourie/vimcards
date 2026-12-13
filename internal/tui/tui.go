@@ -167,7 +167,7 @@ func (m Model) View() string {
 	var view string
 	switch {
 	case m.showHelp:
-		view = helpView(m.name, withLeaveTo(deckRunBindings, m.backTo()))
+		view = m.helpOverlay()
 	case m.run.Done():
 		view = m.endView()
 	default:
@@ -177,6 +177,12 @@ func (m Model) View() string {
 		return view
 	}
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
+}
+
+func (m Model) windowSize() (width, height int) { return m.width, m.height }
+
+func (m Model) helpOverlay() string {
+	return helpView(m.name, withLeaveTo(deckRunBindings, m.backTo()))
 }
 
 func (m Model) header() string {

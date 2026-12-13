@@ -68,11 +68,11 @@ func main() {
 	}
 
 	loaded, err := deck.Load(configDir)
-	if err != nil {
-		fail(err)
-	}
 	if loaded.Notice != "" {
 		fmt.Printf("vimcards: %s\n", loaded.Notice)
+	}
+	if err != nil {
+		fail(err)
 	}
 	d := loaded.Deck
 

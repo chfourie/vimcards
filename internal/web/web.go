@@ -29,11 +29,11 @@ var pageHTML []byte
 // and opens the browser. port 0 picks a free ephemeral port.
 func Run(configDir string, port int) error {
 	loaded, err := deck.Load(configDir)
-	if err != nil {
-		return err
-	}
 	if loaded.Notice != "" {
 		fmt.Printf("vimcards: %s\n", loaded.Notice)
+	}
+	if err != nil {
+		return err
 	}
 
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))

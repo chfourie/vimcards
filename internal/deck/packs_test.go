@@ -263,3 +263,21 @@ func TestLoadStillListsThePacksWhenAnEnabledPackIsBroken(t *testing.T) {
 		t.Errorf("no Deck should be assembled while a Pack is broken, got %d cards", len(loaded.Deck))
 	}
 }
+
+func TestMigrationNoticeReachesTheUserEvenWhenTheMovedDeckFailsToLoad(t *testing.T) {
+	dir := t.TempDir()
+	twiceDefined := "cards:\n" +
+		"  - mode: normal\n    description: First\n    keys: gg\n" +
+		"  - mode: normal\n    description: Second\n    keys: gg\n"
+	if err := os.WriteFile(filepath.Join(dir, "deck.yaml"), []byte(twiceDefined), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	loaded, err := Load(dir)
+	if err == nil {
+		t.Fatal("expected the moved deck's clash to fail the load")
+	}
+	if !strings.Contains(loaded.Notice, "Tiers") || !strings.Contains(loaded.Notice, "Packs screen") {
+		t.Errorf("migration notice should survive the failed load, got %q", loaded.Notice)
+	}
+}

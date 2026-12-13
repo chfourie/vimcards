@@ -79,7 +79,8 @@ type Loaded struct {
 // exactly what is on disk, so user edits are what gets drilled. An error from
 // a malformed Pack carries its file path, so the message points the user at
 // the file to fix. Even with an error, Packs and PacksDir are filled in when
-// the packs directory could be read, so the Packs screen can still list them.
+// the packs directory could be read, so the Packs screen can still list them,
+// and Notice is filled in, so a one-time notice is never lost.
 func Load(configDir string) (Loaded, error) {
 	packsDir := filepath.Join(configDir, PacksDirName)
 
@@ -90,7 +91,7 @@ func Load(configDir string) (Loaded, error) {
 	disabled := settings.Load(configDir).DisabledPacks
 	onDisk, readErr := readPacks(packsDir, disabled)
 	if onDisk == nil && readErr != nil {
-		return Loaded{}, readErr
+		return Loaded{Notice: notice}, readErr
 	}
 
 	var enabled []core.Pack
@@ -110,7 +111,7 @@ func Load(configDir string) (Loaded, error) {
 		}
 		shipped, err := Shipped(name)
 		if err != nil {
-			return Loaded{}, err
+			return Loaded{Notice: notice}, err
 		}
 		infos = append(infos, PackInfo{Name: name, Layer: shipped.Layer, State: PackAvailable, Cards: len(shipped.Cards)})
 	}
@@ -118,7 +119,7 @@ func Load(configDir string) (Loaded, error) {
 		return core.ComparePacks(core.Pack{Name: a.Name, Layer: a.Layer}, core.Pack{Name: b.Name, Layer: b.Layer})
 	})
 
-	listed := Loaded{Packs: infos, PacksDir: packsDir}
+	listed := Loaded{Packs: infos, PacksDir: packsDir, Notice: notice}
 	if readErr != nil {
 		return listed, readErr
 	}
@@ -126,7 +127,8 @@ func Load(configDir string) (Loaded, error) {
 	if err != nil {
 		return listed, fmt.Errorf("%s: %w", packsDir, err)
 	}
-	return Loaded{Deck: d, Packs: infos, PacksDir: packsDir, Notice: notice}, nil
+	listed.Deck = d
+	return listed, nil
 }
 
 func packPath(packsDir, name string) string {

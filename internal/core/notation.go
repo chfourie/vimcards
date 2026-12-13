@@ -41,38 +41,109 @@ var characterNames = map[string]string{"lt": "<", "bar": "|", "bslash": `\`}
 // Vim reads M as A.
 const modifierOrder = "CASD"
 
-// readCombination reads a key combination in card notation as the keys to
-// press, in order. It reports false for a combination it cannot read that
-// way: one with a placeholder in braces, such as f{char}, or one naming a
-// key vimcards does not know, such as <Plug>.
-func readCombination(notation string) (keys []key, ok bool) {
+// step is one thing a combination asks the user to type: a key, or a
+// placeholder that any one fitting key answers, or one or more of them where
+// it repeats.
+type step struct {
+	key     key
+	fits    func(key) bool
+	repeats bool
+}
+
+func (s step) takes(pressed key) bool {
+	if s.fits != nil {
+		return s.fits(pressed)
+	}
+	return s.key == pressed
+}
+
+const (
+	lowercase = "abcdefghijklmnopqrstuvwxyz"
+	uppercase = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	digits    = "0123456789"
+
+	// Vim names a register or a mark with a letter, a digit or one of these.
+	registerPunctuation = `"-_*+/:.%#=~`
+	markPunctuation     = "`'\"[]<>^.(){}"
+)
+
+// placeholders holds the placeholders a Typed answer fills in, by the name
+// card notation writes in braces. Any other name in braces is open-ended.
+var placeholders = map[string]step{
+	"char":  {fits: typesACharacter},
+	"reg":   {fits: typesOneOf(lowercase + uppercase + digits + registerPunctuation)},
+	"mark":  {fits: typesOneOf(lowercase + uppercase + digits + markPunctuation)},
+	"a-z":   {fits: typesOneOf(lowercase)},
+	"A-Z":   {fits: typesOneOf(uppercase)},
+	"count": {fits: typesOneOf(digits), repeats: true},
+}
+
+// typesACharacter reports whether pressed is a key that types one
+// character, Space included, and not a special key such as <Esc> or <C-w>.
+func typesACharacter(pressed key) bool {
+	_, ok := characterTyped(pressed)
+	return ok
+}
+
+func typesOneOf(characters string) func(key) bool {
+	return func(pressed key) bool {
+		character, ok := characterTyped(pressed)
+		return ok && strings.ContainsRune(characters, character)
+	}
+}
+
+func characterTyped(pressed key) (character rune, ok bool) {
+	if pressed == spaceKey {
+		return ' ', true
+	}
+	character, size := utf8.DecodeRuneInString(string(pressed))
+	return character, size > 0 && size == len(pressed)
+}
+
+// readCombination reads a key combination in card notation as the steps to
+// type, in order. The steps end before the combination's first open-ended
+// placeholder, such as the {motion} of d{motion}: what the user would type
+// from there on is theirs to choose, so the keys before it are the whole
+// answer. It reports false for a combination it cannot read that way: one
+// naming a key vimcards does not know, such as <Plug>, or one with nothing
+// to type before its open-ended part.
+func readCombination(notation string) (steps []step, ok bool) {
 	for rest := notation; rest != ""; {
-		if startsWithPlaceholder(rest) {
-			return nil, false
+		if name, length := readPlaceholder(rest); length > 0 {
+			placeholder, typedInFull := placeholders[name]
+			if !typedInFull {
+				break
+			}
+			steps = append(steps, placeholder)
+			rest = rest[length:]
+			continue
 		}
 		next, length, ok := readNextKey(rest)
 		if !ok {
 			return nil, false
 		}
-		keys = append(keys, next)
+		steps = append(steps, step{key: next})
 		rest = rest[length:]
 	}
-	return keys, len(keys) > 0
+	return steps, len(steps) > 0
 }
 
-// startsWithPlaceholder reports whether notation starts with a name in
-// braces, such as {char} or {a-z}, and not with the key { itself.
-func startsWithPlaceholder(notation string) bool {
+// readPlaceholder reads the placeholder notation starts with: a name in
+// braces, such as {char} or {a-z}, and not the key { itself. It reports the
+// name and how many bytes of notation spell the placeholder, 0 when notation
+// starts with something else.
+func readPlaceholder(notation string) (name string, length int) {
 	closing := strings.IndexByte(notation, '}')
 	if notation[0] != '{' || closing < 2 {
-		return false
+		return "", 0
 	}
-	for _, char := range notation[1:closing] {
+	name = notation[1:closing]
+	for _, char := range name {
 		if char != '-' && !unicode.IsLetter(char) {
-			return false
+			return "", 0
 		}
 	}
-	return true
+	return name, closing + 1
 }
 
 // readKey reads typed, one key press in card notation. Anything else is a

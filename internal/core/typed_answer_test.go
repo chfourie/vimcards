@@ -199,12 +199,6 @@ func selfGrades(t *testing.T, run *DeckRun, why string) {
 	}
 }
 
-func TestACardWithAPlaceholderStillFlips(t *testing.T) {
-	for _, keys := range []string{"f{char}", "d{motion}", "{count}gg", `"{reg}p`, ":e {file}", "q{a-z}"} {
-		selfGrades(t, typedRun(normal(keys)), "a card with a placeholder")
-	}
-}
-
 func TestACardShownKeysSideFirstStillFlips(t *testing.T) {
 	run := NewDeckRun(Deck{normal("dd")}, rand.NewPCG(1, 2), FirstSideKeys)
 	run.TakeTypedAnswers()
@@ -226,17 +220,6 @@ func TestACardAnsweredByTypingCannotBeFlippedOrSelfGraded(t *testing.T) {
 
 	if run.Flipped() || run.Done() || run.VisibleSide() != SideDescription {
 		t.Error("a card answered by typing was flipped or Self-graded")
-	}
-}
-
-func TestAnAlternateWithAPlaceholderIsNotMatchedButTheCardIsStillTyped(t *testing.T) {
-	card := normal("G", "{count}gg")
-
-	if got := typeKeys(typedRun(card), "G"); got != OutcomeGotIt {
-		t.Errorf("typing G is %v, want got it", got)
-	}
-	if got := typeKeys(typedRun(card), "5"); got != OutcomeMissedIt {
-		t.Errorf("typing 5 towards the Alternate {count}gg is %v, want missed it", got)
 	}
 }
 

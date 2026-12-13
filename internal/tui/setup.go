@@ -153,6 +153,13 @@ func (m SetupModel) withDeck(d core.Deck) SetupModel {
 	return m
 }
 
+// WithNotice opens the menu showing notice, such as a one-time message from
+// loading the Packs, until the first key.
+func (m SetupModel) WithNotice(notice string) SetupModel {
+	m.notice = notice
+	return m
+}
+
 // backToMenuMsg tells the menu it is showing again after an Activity, so
 // the gauge picks up the Progress that Activity wrote.
 type backToMenuMsg struct{}
@@ -462,12 +469,22 @@ func (m SetupModel) menuView() string {
 	}
 
 	if m.notice != "" {
-		sections = append(sections, noticeStyle.Render(m.notice))
+		sections = append(sections, m.noticeLine())
 	} else {
 		sections = append(sections, m.hints())
 	}
 
 	return lipgloss.JoinVertical(lipgloss.Left, sections...)
+}
+
+// noticeLine wraps a notice too long for the terminal rather than cutting
+// it off.
+func (m SetupModel) noticeLine() string {
+	style := noticeStyle
+	if wrapAt := max(m.width-4, 40); m.width > 0 && lipgloss.Width(m.notice) > wrapAt {
+		style = style.Width(wrapAt)
+	}
+	return style.Render(m.notice)
 }
 
 // fieldRow renders a horizontal choice field ("Activity   Deck Run

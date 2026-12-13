@@ -186,7 +186,7 @@ func main() {
 				})
 			}).WithDailyReview(dailyIO, lastUsed.Ration, func(ration int) {
 			updateLastUsed(configDir, func(s *settings.Settings) { s.Ration = ration })
-		}).WithPacks(configDir)
+		}).WithPacks(configDir).WithNotice(loaded.Notice)
 	}
 
 	program := tea.NewProgram(model, tea.WithAltScreen())

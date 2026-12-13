@@ -20,6 +20,7 @@ type DailyReview struct {
 	today    Date
 	deck     Deck
 	ration   int
+	rng      *rand.Rand
 }
 
 // NewDailyReview starts today's review of the whole deck: every Due card,
@@ -32,10 +33,11 @@ func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src ra
 		today:    today,
 		deck:     deck,
 		ration:   ration,
+		rng:      rand.New(src),
 	}
 
 	r.queue = dueCards(deck, r.progress, today)
-	rand.New(src).Shuffle(len(r.queue), func(i, j int) {
+	r.rng.Shuffle(len(r.queue), func(i, j int) {
 		r.queue[i], r.queue[j] = r.queue[j], r.queue[i]
 	})
 	return r
@@ -137,6 +139,13 @@ func (r *DailyReview) Progress() Progress { return r.progress.clone() }
 // TodaysKeys lists the cards of the session's Deck introduced today, as of
 // the latest grade.
 func (r *DailyReview) TodaysKeys() Deck { return TodaysKeys(r.deck, r.progress, r.today) }
+
+// PracticeTodaysKeys starts a practice round over Today's keys: a Deck Run,
+// description side first, shuffled with the review's random source. It is
+// ephemeral like any Deck Run, so its grades never touch Progress.
+func (r *DailyReview) PracticeTodaysKeys() *DeckRun {
+	return NewDeckRun(r.TodaysKeys(), r.rng, FirstSideDescription)
+}
 
 // CaughtUp reports a finished review with no New cards left in the Deck to
 // pull: there is nothing to do until NextDue.

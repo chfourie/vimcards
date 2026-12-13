@@ -7,7 +7,10 @@ import (
 	"github.com/chfourie/vimcards/internal/core"
 )
 
-const pullNextRationKey = "m"
+const (
+	pullNextRationKey     = "m"
+	practiseTodaysKeysKey = "r"
+)
 
 var todaysKeysScrollBindings = []binding{
 	{"j / k", "scroll down / up a line"},
@@ -16,7 +19,8 @@ var todaysKeysScrollBindings = []binding{
 }
 
 // updateTodaysKeys handles the keys of the screen a finished Daily Review
-// ends on: scrolling the list, pulling the next Ration, help and leaving.
+// ends on: scrolling the list, practising Today's keys, pulling the next
+// Ration, help and leaving.
 func (m DailyReviewModel) updateTodaysKeys(key string) (tea.Model, tea.Cmd) {
 	jumpTop := pressedGG(&m.pendingG, key)
 	total := len(m.todaysKeysLines())
@@ -27,6 +31,10 @@ func (m DailyReviewModel) updateTodaysKeys(key string) (tea.Model, tea.Cmd) {
 		return m.leave()
 	case "?":
 		m.showHelp = true
+	case practiseTodaysKeysKey:
+		if m.canPractise() {
+			return newPractice(m.review.PracticeTodaysKeys(), m), nil
+		}
 	case pullNextRationKey:
 		m.review.PullNextRation()
 		m.keysOffset = 0
@@ -52,6 +60,9 @@ func (m DailyReviewModel) updateTodaysKeys(key string) (tea.Model, tea.Cmd) {
 
 func (m DailyReviewModel) todaysKeysBindings() []binding {
 	bindings := append([]binding{}, todaysKeysScrollBindings...)
+	if m.canPractise() {
+		bindings = append(bindings, binding{practiseTodaysKeysKey, "practise Today's keys again (Progress unchanged)"})
+	}
 	if !m.review.CaughtUp() {
 		bindings = append(bindings, binding{pullNextRationKey, "pull the next Ration of New cards"})
 	}
@@ -61,6 +72,8 @@ func (m DailyReviewModel) todaysKeysBindings() []binding {
 	}
 	return append(bindings, binding{"q / esc / enter", "quit"})
 }
+
+func (m DailyReviewModel) canPractise() bool { return len(m.review.TodaysKeys()) > 0 }
 
 func (m DailyReviewModel) todaysKeysLines() []string {
 	cards := m.review.TodaysKeys()
@@ -150,6 +163,9 @@ func (m DailyReviewModel) caughtUpLine() string {
 func (m DailyReviewModel) todaysKeysHint() string {
 	sep := faintStyle.Render("   ·   ")
 	hint := keyHint("j/k", "scroll") + sep
+	if m.canPractise() {
+		hint += keyHint(practiseTodaysKeysKey, "practise") + sep
+	}
 	if !m.review.CaughtUp() {
 		hint += keyHint(pullNextRationKey, "next Ration") + sep
 	}

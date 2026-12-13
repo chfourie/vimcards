@@ -56,17 +56,40 @@ var modeColors = map[core.Mode]lipgloss.AdaptiveColor{
 	core.ModePicker:          {Light: "#DB2777", Dark: "#F5C2E7"},
 }
 
-// Model is the Bubble Tea model for a Deck Run.
+// Model is the Bubble Tea model for a Deck Run, and for a practice round on
+// Today's keys, which is a Deck Run under another name.
 type Model struct {
 	run           *core.DeckRun
-	parent        tea.Model // the menu to return to on esc; nil when launched directly
+	name          string
+	parent        tea.Model // the screen to return to on esc; nil when launched directly
+	parentName    string
 	showHelp      bool
 	width, height int
 }
 
 // New returns a TUI model driving the given Deck Run.
 func New(run *core.DeckRun) Model {
-	return Model{run: run}
+	return Model{run: run, name: "Deck Run", parentName: "the menu"}
+}
+
+// newPractice returns a model driving a practice round on Today's keys that
+// backs out to the Today's keys screen of review.
+func newPractice(run *core.DeckRun, review DailyReviewModel) Model {
+	return Model{
+		run:        run,
+		name:       "Practice · Today's keys",
+		parent:     review,
+		parentName: "Today's keys",
+		width:      review.width,
+		height:     review.height,
+	}
+}
+
+func (m Model) backTo() string {
+	if m.parent == nil {
+		return ""
+	}
+	return m.parentName
 }
 
 func (m Model) Init() tea.Cmd { return nil }
@@ -108,20 +131,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// leave backs out of the run: to the menu when the run was started from it,
-// otherwise quitting the program.
+// leave backs out of the run: to the screen it was started from, resized to
+// the current window, otherwise quitting the program.
 func (m Model) leave() (tea.Model, tea.Cmd) {
-	if m.parent != nil {
+	if m.parent == nil {
+		return m, tea.Quit
+	}
+	if m.width == 0 || m.height == 0 {
 		return m.parent, nil
 	}
-	return m, tea.Quit
+	return m.parent.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
 }
 
 func (m Model) View() string {
 	var view string
 	switch {
 	case m.showHelp:
-		view = helpView("Deck Run", withLeave(deckRunBindings, m.parent != nil))
+		view = helpView(m.name, withLeaveTo(deckRunBindings, m.backTo()))
 	case m.run.Done():
 		view = m.endView()
 	default:
@@ -133,11 +159,15 @@ func (m Model) View() string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, view)
 }
 
+func (m Model) header() string {
+	return titleStyle.Render("vimcards") + dimStyle.Render("  ·  "+m.name)
+}
+
 func (m Model) cardView() string {
 	card, _ := m.run.Current()
 	pos, total := m.run.Progress()
 
-	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  Deck Run")
+	header := m.header()
 
 	var face, sideLabel, hint string
 	if m.run.VisibleSide() == core.SideKeys {
@@ -151,11 +181,11 @@ func (m Model) cardView() string {
 		hint = keyHint("y", "got it") + faintStyle.Render("   ·   ") +
 			keyHint("n", "missed it") + faintStyle.Render("   ·   ") +
 			keyHint("?", "help") + faintStyle.Render("   ·   ") +
-			leaveHint(m.parent != nil)
+			leaveHintTo(m.backTo())
 	} else {
 		hint = keyHint("space/enter", "flip") + faintStyle.Render("   ·   ") +
 			keyHint("?", "help") + faintStyle.Render("   ·   ") +
-			leaveHint(m.parent != nil)
+			leaveHintTo(m.backTo())
 	}
 
 	progress := dimStyle.Render("card ") +
@@ -230,11 +260,11 @@ func (m Model) endView() string {
 		))
 
 	return lipgloss.JoinVertical(lipgloss.Center,
-		titleStyle.Render("vimcards")+dimStyle.Render("  ·  Deck Run"),
+		m.header(),
 		"",
 		box,
 		"",
-		doneHint(m.parent != nil),
+		doneHintTo(m.backTo()),
 	)
 }
 

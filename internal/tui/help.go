@@ -1,6 +1,10 @@
 package tui
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+)
 
 // binding is one row of the help overlay: a key (or key group) and the
 // action it performs.
@@ -58,24 +62,41 @@ var setupBindings = []binding{
 // leaveBindings is the "how to back out" help row(s): esc returns to the menu
 // and q quits outright when there is a menu to return to; otherwise the view
 // was launched directly and both keys simply quit.
-func leaveBindings(hasParent bool) []binding {
-	if hasParent {
-		return []binding{{"esc", "back to the menu"}, {"q", "quit"}}
+func leaveBindings(hasParent bool) []binding { return leaveBindingsTo(menuWhen(hasParent)) }
+
+// leaveBindingsTo is leaveBindings for a view that backs out to the screen
+// named backTo, or quits when backTo is empty.
+func leaveBindingsTo(backTo string) []binding {
+	if backTo != "" {
+		return []binding{{"esc", "back to " + backTo}, {"q", "quit"}}
 	}
 	return []binding{{"q / esc", "quit"}}
+}
+
+func menuWhen(hasParent bool) string {
+	if hasParent {
+		return "the menu"
+	}
+	return ""
 }
 
 // withLeave returns base with the appropriate leave row(s) appended, without
 // mutating base (which is a shared package-level slice).
 func withLeave(base []binding, hasParent bool) []binding {
+	return withLeaveTo(base, menuWhen(hasParent))
+}
+
+func withLeaveTo(base []binding, backTo string) []binding {
 	out := append([]binding{}, base...)
-	return append(out, leaveBindings(hasParent)...)
+	return append(out, leaveBindingsTo(backTo)...)
 }
 
 // leaveHint is the footer counterpart of leaveBindings.
-func leaveHint(hasParent bool) string {
-	if hasParent {
-		return keyHint("esc", "menu") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+func leaveHint(hasParent bool) string { return leaveHintTo(menuWhen(hasParent)) }
+
+func leaveHintTo(backTo string) string {
+	if backTo != "" {
+		return keyHint("esc", shortName(backTo)) + faintStyle.Render("   ·   ") + keyHint("q", "quit")
 	}
 	return keyHint("q/esc", "quit")
 }
@@ -83,12 +104,16 @@ func leaveHint(hasParent bool) string {
 // doneHint is the footer of a finished Deck Run or Daily Review: enter or esc
 // return to the menu (q quits) when it was started from there, otherwise any
 // of them simply exits.
-func doneHint(hasParent bool) string {
-	if hasParent {
-		return keyHint("enter/esc", "menu") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+func doneHint(hasParent bool) string { return doneHintTo(menuWhen(hasParent)) }
+
+func doneHintTo(backTo string) string {
+	if backTo != "" {
+		return keyHint("enter/esc", shortName(backTo)) + faintStyle.Render("   ·   ") + keyHint("q", "quit")
 	}
 	return keyHint("q/esc/enter", "exit")
 }
+
+func shortName(screen string) string { return strings.TrimPrefix(screen, "the ") }
 
 var helpBoxStyle = lipgloss.NewStyle().
 	Border(lipgloss.RoundedBorder()).

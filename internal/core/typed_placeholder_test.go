@@ -23,7 +23,7 @@ func checkTypings(t *testing.T, card Card, typings ...typing) {
 			t.Errorf("%s should be answered by typing", card.Keys)
 			return
 		}
-		if got := typeKeys(run, typing.keys...); got != typing.want {
+		if got := typeInto(run, typing.keys...); got != typing.want {
 			t.Errorf("typing %v for %s %v is %v, want %v", typing.keys, card.Keys, card.Alternates, got, typing.want)
 		}
 	}

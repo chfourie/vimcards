@@ -91,7 +91,7 @@ func TestACombinationThatCompletesEarlyIsGotEvenThoughALongerOneStillFits(t *tes
 func TestTheKeysOfAnOpenEndedAnswerAreKeptUpToTheKeyThatCompletedIt(t *testing.T) {
 	run := typedRun(normal(":e {file}", ":edit {file}"))
 
-	typeKeys(run, ":", "e", "<Space>", "f", "o", "o", "<CR>")
+	typeInto(run, ":", "e", "<Space>", "f", "o", "o", "<CR>")
 
 	answer := run.TypedAnswer()
 	if got, want := answer.Typed, []string{":", "e", "<Space>"}; !slices.Equal(got, want) || answer.Outcome != OutcomeGotIt {

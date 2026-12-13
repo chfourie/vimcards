@@ -31,13 +31,14 @@ func (c adaptiveColor) RGBA() (r, g, b, a uint32) {
 }
 
 var (
-	accent  = adaptiveColor{Light: "#7C3AED", Dark: "#B794F6"}
-	subtle  = adaptiveColor{Light: "#9A9A9A", Dark: "#5C5F77"}
-	faint   = adaptiveColor{Light: "#B8B8B8", Dark: "#45475A"}
-	text    = adaptiveColor{Light: "#2E2E2E", Dark: "#E6E6F0"}
-	keysCol = adaptiveColor{Light: "#0F766E", Dark: "#94E2D5"}
-	goodCol = adaptiveColor{Light: "#16A34A", Dark: "#A6E3A1"}
-	warnCol = adaptiveColor{Light: "#CA8A04", Dark: "#F9E2AF"}
+	accent   = adaptiveColor{Light: "#7C3AED", Dark: "#B794F6"}
+	subtle   = adaptiveColor{Light: "#9A9A9A", Dark: "#5C5F77"}
+	faint    = adaptiveColor{Light: "#B8B8B8", Dark: "#45475A"}
+	text     = adaptiveColor{Light: "#2E2E2E", Dark: "#E6E6F0"}
+	keysCol  = adaptiveColor{Light: "#0F766E", Dark: "#94E2D5"}
+	goodCol  = adaptiveColor{Light: "#16A34A", Dark: "#A6E3A1"}
+	warnCol  = adaptiveColor{Light: "#CA8A04", Dark: "#F9E2AF"}
+	errorCol = adaptiveColor{Light: "#DC2626", Dark: "#F38BA8"}
 
 	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(accent)
 	dimStyle   = lipgloss.NewStyle().Foreground(subtle)

@@ -25,7 +25,7 @@ var packsBindings = []binding{
 }
 
 var (
-	errorStyle  = lipgloss.NewStyle().Foreground(adaptiveColor{Light: "#DC2626", Dark: "#F38BA8"})
+	errorStyle  = lipgloss.NewStyle().Foreground(errorCol)
 	stateStyles = map[deck.PackState]lipgloss.Style{
 		deck.PackEnabled:   lipgloss.NewStyle().Foreground(goodCol),
 		deck.PackDisabled:  lipgloss.NewStyle().Foreground(subtle),

@@ -7,7 +7,7 @@ import (
 
 func TestAPendingTypedAnswerCanBeGivenUpForAFlipOfTheCardAndSelfGraded(t *testing.T) {
 	run := typedRun(normal("dd"))
-	typeKeys(run, "d")
+	typeInto(run, "d")
 
 	run.FlipInstead()
 
@@ -30,7 +30,7 @@ func TestAPendingTypedAnswerCanBeGivenUpForAFlipOfTheCardAndSelfGraded(t *testin
 func TestATypedAnswerThatHasReachedItsOutcomeCannotBeGivenUpForAFlip(t *testing.T) {
 	for _, keys := range [][]string{{"d", "w"}, {"d", "d"}} {
 		run := typedRun(normal("dd"))
-		outcome := typeKeys(run, keys...)
+		outcome := typeInto(run, keys...)
 
 		run.FlipInstead()
 
@@ -49,7 +49,7 @@ func TestACardFlippedInsteadIsTypedAgainTheNextTimeItIsDealt(t *testing.T) {
 	if run.Requeued() != 1 || !run.AnsweredByTyping() {
 		t.Fatal("the missed card should come back answered by typing")
 	}
-	if got := typeKeys(run, "d", "d"); got != OutcomeGotIt {
+	if got := typeInto(run, "d", "d"); got != OutcomeGotIt {
 		t.Errorf("typing dd on the second showing is %v, want got it", got)
 	}
 }
@@ -63,7 +63,7 @@ func TestFlippingInsteadChangesNothingWhereNoCardIsLeftToFlip(t *testing.T) {
 	}
 
 	done := typedRun(normal("dd"))
-	typeKeys(done, "d", "d")
+	typeInto(done, "d", "d")
 	done.Next()
 	done.FlipInstead()
 	if !done.Done() || done.AnsweredByTyping() {

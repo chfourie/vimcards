@@ -45,7 +45,7 @@ func TestACardWhoseKeysNeedTheKittyKeyboardProtocolIsTypedOnlyInATerminalThatHas
 			t.Errorf("%s is flipped in a terminal with the kitty keyboard protocol, want it typed", keys)
 			continue
 		}
-		if got := typeKeys(kitty, typed...); got != OutcomeGotIt {
+		if got := typeInto(kitty, typed...); got != OutcomeGotIt {
 			t.Errorf("typing %v for %s in a terminal with the kitty keyboard protocol is %v, want got it", typed, keys, got)
 		}
 	}
@@ -91,7 +91,7 @@ func TestCardsWhoseKeysAClassicTerminalReportsAreTypedInBothKindsOfTerminal(t *t
 				t.Errorf("%s is flipped in %v, want it typed in both kinds of terminal", keys, terminal)
 				continue
 			}
-			if got := typeKeys(run, typed...); got != OutcomeGotIt {
+			if got := typeInto(run, typed...); got != OutcomeGotIt {
 				t.Errorf("typing %v for %s in %v is %v, want got it", typed, keys, terminal, got)
 			}
 		}
@@ -125,17 +125,17 @@ func TestAnAlternateThatCannotBeTypedIsNotMatchedAndTheCardStaysTypedByItsCanoni
 				t.Errorf("%s with the Alternate %s is flipped in %v, want it typed", tc.card.Keys, tc.alternate, terminal)
 				continue
 			}
-			if got := typeKeys(run, tc.alternate); got != OutcomeMissedIt {
+			if got := typeInto(run, tc.alternate); got != OutcomeMissedIt {
 				t.Errorf("typing the Alternate %s of %s in %v is %v, want missed it", tc.alternate, tc.card.Keys, terminal, got)
 			}
-			if got := typeKeys(typedRunIn(terminal, tc.card), tc.card.Keys); got != OutcomeGotIt {
+			if got := typeInto(typedRunIn(terminal, tc.card), tc.card.Keys); got != OutcomeGotIt {
 				t.Errorf("typing %s in %v is %v, want got it", tc.card.Keys, terminal, got)
 			}
 		}
 	}
 
 	for _, card := range []Card{normal("H", "<A-h>"), normal("<Tab>", "<C-i>")} {
-		if got := typeKeys(typedRunIn(TerminalKitty, card), card.Alternates[0]); got != OutcomeGotIt {
+		if got := typeInto(typedRunIn(TerminalKitty, card), card.Alternates[0]); got != OutcomeGotIt {
 			t.Errorf("typing the Alternate %s of %s in %v is %v, want got it", card.Alternates[0], card.Keys, TerminalKitty, got)
 		}
 	}
@@ -152,7 +152,7 @@ func TestACardStillWaitingForItsAnswerIsDecidedAfreshWhenTheTerminalTurnsOutToHa
 	if !run.AnsweredByTyping() || run.Flipped() || run.VisibleSide() != SideDescription {
 		t.Fatal("the <C-i> card on show should now be answered by typing, description side up")
 	}
-	if got := typeKeys(run, "<A-o>"); got != OutcomeGotIt {
+	if got := typeInto(run, "<A-o>"); got != OutcomeGotIt {
 		t.Errorf("typing the Alternate <A-o> is %v, want got it", got)
 	}
 }
@@ -175,14 +175,14 @@ func TestACardAlreadyFlippedStaysFlippedWhenTheTerminalTurnsOutToHaveTheProtocol
 
 func TestATypedAnswerAlreadyBegunCarriesOnWhenTheTerminalTurnsOutToHaveTheProtocol(t *testing.T) {
 	run := NewDeckRun(Deck{normal("gUU", "g<A-u>")}, rand.NewPCG(1, 2), FirstSideDescription, AnswerType)
-	typeKeys(run, "g")
+	typeInto(run, "g")
 
 	run.InTerminal(TerminalKitty)
 
 	if got, want := run.TypedAnswer().Typed, []string{"g"}; !slices.Equal(got, want) {
 		t.Fatalf("the keys typed so far are %v, want %v kept", got, want)
 	}
-	if got := typeKeys(run, "U", "U"); got != OutcomeGotIt {
+	if got := typeInto(run, "U", "U"); got != OutcomeGotIt {
 		t.Errorf("finishing gUU is %v, want got it", got)
 	}
 }

@@ -8,22 +8,6 @@ import (
 	"testing"
 )
 
-// typedDrill is any drill that takes Typed answers.
-type typedDrill interface {
-	TypedAnswer() TypedAnswer
-	TypeKey(key string) Outcome
-}
-
-// typeInto types keys, each one key press in card notation, as the answer to
-// the drill's current card and reports where the answer stands.
-func typeInto(drill typedDrill, keys ...string) Outcome {
-	outcome := drill.TypedAnswer().Outcome
-	for _, key := range keys {
-		outcome = drill.TypeKey(key)
-	}
-	return outcome
-}
-
 // keyPresses spells the keys of a test card, which are plain characters, as
 // the key presses that type them.
 func keyPresses(keys string) []string { return strings.Split(keys, "") }

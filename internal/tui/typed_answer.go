@@ -9,10 +9,8 @@ import (
 )
 
 var (
-	missCol = adaptiveColor{Light: "#DC2626", Dark: "#F38BA8"}
-
 	gotItStyle    = lipgloss.NewStyle().Bold(true).Foreground(goodCol)
-	missedItStyle = lipgloss.NewStyle().Bold(true).Foreground(missCol)
+	missedItStyle = lipgloss.NewStyle().Bold(true).Foreground(errorCol)
 )
 
 // typingFace renders the typing screen's card: the description side over
@@ -32,9 +30,9 @@ func typingFace(card core.Card, typed []string) string {
 // answerFace renders the answer screen's card: the full keys side over how
 // the Typed answer came out and what was typed.
 func answerFace(card core.Card, answer core.TypedAnswer) string {
-	verdict := missedItStyle.Render("✗ missed it")
+	verdict := missedItStyle.Render("✗ " + answer.Outcome.String())
 	if answer.Outcome == core.OutcomeGotIt {
-		verdict = gotItStyle.Render("✓ got it")
+		verdict = gotItStyle.Render("✓ " + answer.Outcome.String())
 	}
 	return lipgloss.JoinVertical(lipgloss.Center,
 		keysFace(card),

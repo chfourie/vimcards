@@ -1,6 +1,7 @@
 package deck
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -69,7 +70,7 @@ func Disable(configDir, name string) error {
 
 // Reset overwrites a shipped Pack's file with the embedded version, after
 // copying the user's file to a timestamped backup beside it, and returns the
-// backup's path. The backup's name does not end in the Pack file extension,
+// backup's path. An existing backup is never overwritten. The backup's name does not end in the Pack file extension,
 // so it is never read as a Pack. Own Packs have no shipped version to reset
 // to and are refused.
 func Reset(configDir, name string, now time.Time) (backupPath string, err error) {
@@ -82,14 +83,37 @@ func Reset(configDir, name string, now time.Time) (backupPath string, err error)
 	if err != nil {
 		return "", fmt.Errorf("could not read Pack file %s: %w", path, err)
 	}
-	backupPath = path + ".bak-" + now.Format(backupTimeLayout)
-	if err := os.WriteFile(backupPath, current, 0o644); err != nil {
-		return "", fmt.Errorf("could not back up %s to %s: %w", path, backupPath, err)
+	backupPath, err = writeNewFile(path+".bak-"+now.Format(backupTimeLayout), current)
+	if err != nil {
+		return "", fmt.Errorf("could not back up %s: %w", path, err)
 	}
 	if err := os.WriteFile(path, embedded, 0o644); err != nil {
 		return "", fmt.Errorf("could not write the shipped %s Pack to %s (your copy is in %s): %w", name, path, backupPath, err)
 	}
 	return backupPath, nil
+}
+
+// writeNewFile writes data to path, or to path with a numbered suffix when
+// path is taken, never replacing an existing file.
+func writeNewFile(path string, data []byte) (written string, err error) {
+	for n := 1; ; n++ {
+		candidate := path
+		if n > 1 {
+			candidate = fmt.Sprintf("%s-%d", path, n)
+		}
+		f, err := os.OpenFile(candidate, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if _, err := f.Write(data); err != nil {
+			f.Close()
+			return "", err
+		}
+		return candidate, f.Close()
+	}
 }
 
 func enabledPackNames(configDir string, disabled []string) ([]string, error) {

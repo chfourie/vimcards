@@ -281,3 +281,26 @@ func TestMigrationNoticeReachesTheUserEvenWhenTheMovedDeckFailsToLoad(t *testing
 		t.Errorf("migration notice should survive the failed load, got %q", loaded.Notice)
 	}
 }
+
+func TestResettingTwiceWithinOneSecondNeverOverwritesTheBackupOfTheUsersCopy(t *testing.T) {
+	dir := t.TempDir()
+	edited := oneCardPack("w")
+	writePack(t, dir, "vim", edited)
+	now := time.Date(2026, 12, 13, 15, 4, 5, 0, time.UTC)
+
+	first, err := Reset(dir, "vim", now)
+	if err != nil {
+		t.Fatalf("first Reset returned error: %v", err)
+	}
+	second, err := Reset(dir, "vim", now.Add(300*time.Millisecond))
+	if err != nil {
+		t.Fatalf("second Reset returned error: %v", err)
+	}
+
+	if first == second {
+		t.Fatalf("both resets backed up to %s", first)
+	}
+	if saved, err := os.ReadFile(first); err != nil || string(saved) != edited {
+		t.Errorf("the first backup should still hold the user's edited file (err=%v)", err)
+	}
+}

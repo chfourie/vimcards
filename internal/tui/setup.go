@@ -126,6 +126,33 @@ func (m SetupModel) WithPacks(configDir string) SetupModel {
 	return m
 }
 
+// withDeck swaps in a reloaded Deck, rebuilding the category picker.
+// Categories still present keep their selection; when everything was
+// selected, or nothing selected survives, the whole new Deck is selected.
+func (m SetupModel) withDeck(d core.Deck) SetupModel {
+	wholeDeck := m.allSelected()
+	previous := m.selected
+
+	m.deck = d
+	m.cats = core.Categories(d)
+	m.counts = core.CategoryCounts(d)
+	m.selected = make(map[string]bool, len(m.cats))
+	survivors := 0
+	for _, c := range m.cats {
+		if !wholeDeck && previous[c] {
+			m.selected[c] = true
+			survivors++
+		}
+	}
+	if survivors == 0 {
+		for _, c := range m.cats {
+			m.selected[c] = true
+		}
+	}
+	m.cursor = min(m.cursor, m.lastItem())
+	return m
+}
+
 // backToMenuMsg tells the menu it is showing again after an Activity, so
 // the gauge picks up the Progress that Activity wrote.
 type backToMenuMsg struct{}

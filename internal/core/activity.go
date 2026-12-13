@@ -36,6 +36,10 @@ func (a Activity) UsesFirstSide() bool {
 	return a == ActivityDeckRun || a == ActivityEndless
 }
 
+// UsesAnswer reports whether the Activity has cards to answer, by typing or
+// by flipping: every Activity but the Reference.
+func (a Activity) UsesAnswer() bool { return a != ActivityReference }
+
 // UsesScope reports whether the Activity covers only the selected
 // categories; the Daily Review always covers the whole Deck.
 func (a Activity) UsesScope() bool { return a != ActivityDailyReview }

@@ -52,3 +52,17 @@ func TestWithoutProgressFallsBackFromTheDailyReviewToADeckRun(t *testing.T) {
 		}
 	}
 }
+
+func TestTheActivitiesThatDrillUseTheAnswerSetting(t *testing.T) {
+	want := map[Activity]bool{
+		ActivityDeckRun:     true,
+		ActivityEndless:     true,
+		ActivityDailyReview: true,
+		ActivityReference:   false,
+	}
+	for activity, uses := range want {
+		if got := activity.UsesAnswer(); got != uses {
+			t.Errorf("%s.UsesAnswer() = %v, want %v", activity, got, uses)
+		}
+	}
+}

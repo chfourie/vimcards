@@ -57,23 +57,26 @@ func (s step) takes(pressed key) bool {
 	return s.key == pressed
 }
 
+const (
+	lowercase = "abcdefghijklmnopqrstuvwxyz"
+	uppercase = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	digits    = "0123456789"
+
+	// Vim names a register or a mark with a letter, a digit or one of these.
+	registerPunctuation = `"-_*+/:.%#=~`
+	markPunctuation     = "`'\"[]<>^.(){}"
+)
+
 // placeholders holds the placeholders a Typed answer fills in, by the name
 // card notation writes in braces. Any other name in braces is open-ended.
 var placeholders = map[string]step{
 	"char":  {fits: typesACharacter},
-	"count": {fits: typesOneFrom('0', '9'), repeats: true},
-	"reg":   {fits: typesALetterDigitOr(registerPunctuation)},
-	"mark":  {fits: typesALetterDigitOr(markPunctuation)},
-	"a-z":   {fits: typesOneFrom('a', 'z')},
-	"A-Z":   {fits: typesOneFrom('A', 'Z')},
+	"reg":   {fits: typesOneOf(lowercase + uppercase + digits + registerPunctuation)},
+	"mark":  {fits: typesOneOf(lowercase + uppercase + digits + markPunctuation)},
+	"a-z":   {fits: typesOneOf(lowercase)},
+	"A-Z":   {fits: typesOneOf(uppercase)},
+	"count": {fits: typesOneOf(digits), repeats: true},
 }
-
-// Vim names a register or a mark with an ASCII letter, a digit or one of
-// these.
-const (
-	registerPunctuation = `"-_*+/:.%#=~`
-	markPunctuation     = "`'\"[]<>^.(){}"
-)
 
 // typesACharacter reports whether pressed is a key that types one
 // character, Space included, and not a special key such as <Esc> or <C-w>.
@@ -82,24 +85,10 @@ func typesACharacter(pressed key) bool {
 	return ok
 }
 
-func typesOneFrom(first, last rune) func(key) bool {
+func typesOneOf(characters string) func(key) bool {
 	return func(pressed key) bool {
 		character, ok := characterTyped(pressed)
-		return ok && first <= character && character <= last
-	}
-}
-
-func typesALetterDigitOr(punctuation string) func(key) bool {
-	return func(pressed key) bool {
-		character, ok := characterTyped(pressed)
-		switch {
-		case !ok:
-			return false
-		case 'a' <= character && character <= 'z', 'A' <= character && character <= 'Z', '0' <= character && character <= '9':
-			return true
-		default:
-			return strings.ContainsRune(punctuation, character)
-		}
+		return ok && strings.ContainsRune(characters, character)
 	}
 }
 

@@ -6,7 +6,12 @@ import "math/rand/v2"
 // and the user self-grades it after flipping: got-it retires the card,
 // missed-it re-queues it at the end of the run. The run ends only once every
 // card has been got once. Runs are ephemeral: abandoning one loses nothing.
+//
+// A run that takes Typed answers (TakeTypedAnswers) grades a card dealt
+// description side first from the keys the user types instead, wherever the
+// card's keys can be typed.
 type DeckRun struct {
+	typedAnswering
 	queue       []Card
 	firstSide   FirstSide
 	rng         *rand.Rand
@@ -29,10 +34,28 @@ func NewDeckRun(deck Deck, src rand.Source, firstSide FirstSide) *DeckRun {
 		queue[i], queue[j] = queue[j], queue[i]
 	})
 	r := &DeckRun{queue: queue, firstSide: firstSide, rng: rng, total: len(queue)}
-	if len(queue) > 0 {
-		r.currentSide = r.firstSide.resolve(r.rng)
-	}
+	r.deal()
 	return r
+}
+
+// deal presents the card at the head of the queue, resolving its first side.
+func (r *DeckRun) deal() {
+	r.flipped = false
+	if r.Done() {
+		r.showNothing()
+		return
+	}
+	r.currentSide = r.firstSide.resolve(r.rng)
+	r.show(r.queue[0], r.currentSide)
+}
+
+// TakeTypedAnswers makes the run take Typed answers from here on, for the
+// current card too unless it has been flipped already.
+func (r *DeckRun) TakeTypedAnswers() {
+	r.enabled = true
+	if !r.Done() && !r.flipped {
+		r.show(r.queue[0], r.currentSide)
+	}
 }
 
 // Current returns the card being drilled, or ok=false when the run is done.
@@ -48,9 +71,10 @@ func (r *DeckRun) Current() (card Card, ok bool) {
 func (r *DeckRun) CurrentSide() Side { return r.currentSide }
 
 // VisibleSide reports the side actually on display right now, accounting
-// for whether the card has been flipped.
+// for whether the card has been flipped. A Typed answer that has reached its
+// outcome shows the keys side.
 func (r *DeckRun) VisibleSide() Side {
-	if r.flipped {
+	if r.flipped || r.answer.Outcome != OutcomePending {
 		return r.currentSide.other()
 	}
 	return r.currentSide
@@ -60,12 +84,31 @@ func (r *DeckRun) VisibleSide() Side {
 // side.
 func (r *DeckRun) Flipped() bool { return r.flipped }
 
-// Flip reveals the current card's other side.
+// Flip reveals the current card's other side. A card answered by typing is
+// not flipped.
 func (r *DeckRun) Flip() {
-	if r.Done() {
+	if r.Done() || r.AnsweredByTyping() {
 		return
 	}
 	r.flipped = true
+}
+
+// TypeKey takes key, one key press in card notation, as the next key of the
+// Typed answer to the current card and reports where the answer stands. Once
+// it is got or missed the card shows its keys side until Next.
+func (r *DeckRun) TypeKey(key string) Outcome {
+	return r.typeKey(key)
+}
+
+// Next moves on from a Typed answer that has reached its outcome, applying
+// it as the matching self-grade.
+func (r *DeckRun) Next() {
+	switch r.answer.Outcome {
+	case OutcomeGotIt:
+		r.retireOrRequeue(true)
+	case OutcomeMissedIt:
+		r.retireOrRequeue(false)
+	}
 }
 
 // Grade records the user's self-grade for the current card and advances the
@@ -76,6 +119,10 @@ func (r *DeckRun) Grade(gotIt bool) {
 	if r.Done() || !r.flipped {
 		return
 	}
+	r.retireOrRequeue(gotIt)
+}
+
+func (r *DeckRun) retireOrRequeue(gotIt bool) {
 	card := r.queue[0]
 	r.queue = r.queue[1:]
 	if gotIt {
@@ -84,10 +131,7 @@ func (r *DeckRun) Grade(gotIt bool) {
 		r.queue = append(r.queue, card)
 		r.requeued++
 	}
-	r.flipped = false
-	if !r.Done() {
-		r.currentSide = r.firstSide.resolve(r.rng)
-	}
+	r.deal()
 }
 
 // Done reports whether every card in the run has been got once.

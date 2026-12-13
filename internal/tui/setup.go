@@ -290,7 +290,7 @@ func (m *SetupModel) toggleAll() {
 // onStart and swaps in the drill model for the selected activity, scoped per
 // the category selection.
 func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
-	if m.activity == core.ActivityDailyReview {
+	if m.activity.UsesProgress() {
 		return m.startDailyReview()
 	}
 
@@ -464,7 +464,7 @@ var dimFieldLabel = lipgloss.NewStyle().Foreground(faint).Width(14)
 // firstSideRow renders the First side field, dimmed and annotated unless a
 // drill is selected: First side is a drill-only setting.
 func (m SetupModel) firstSideRow() string {
-	if m.activity == core.ActivityReference || m.activity == core.ActivityDailyReview {
+	if !m.activity.UsesFirstSide() {
 		choices := make([]string, len(firstSideOptions))
 		for i, opt := range firstSideOptions {
 			choices[i] = faintStyle.Render("○ " + string(opt))
@@ -479,7 +479,7 @@ func (m SetupModel) firstSideRow() string {
 // rationRow renders the Daily Review's Ration, dimmed for other Activities.
 func (m SetupModel) rationRow() string {
 	value := "‹ " + itoa(m.ration) + " ›"
-	if m.activity != core.ActivityDailyReview {
+	if !m.activity.UsesRation() {
 		return m.cursorMarker(rationItem) + dimFieldLabel.Render("New per day") +
 			faintStyle.Render(value+"   (Daily Review only)")
 	}
@@ -523,7 +523,7 @@ func (m SetupModel) categoriesHeader() string {
 			selected++
 		}
 	}
-	if m.activity == core.ActivityDailyReview {
+	if !m.activity.UsesScope() {
 		return "  " + dimFieldLabel.Render("Categories") + m.gaugeLine()
 	}
 	summary := itoa(selected) + " of " + itoa(len(m.cats)) + " selected  ·  " +
@@ -579,7 +579,7 @@ func (m SetupModel) categoryCell(i, nameWidth, countWidth int) string {
 	cat := m.cats[i]
 
 	checkOn, checkOff, nameOn, nameOff := checkOnStyle, checkOffStyle, catOnStyle, catOffStyle
-	if m.activity == core.ActivityDailyReview {
+	if !m.activity.UsesScope() {
 		checkOn, checkOff, nameOn, nameOff = faintStyle, faintStyle, faintStyle, faintStyle
 	}
 	check, name := checkOff.Render("· "), nameOff

@@ -12,3 +12,43 @@ func TestParseActivity(t *testing.T) {
 		t.Error("ParseActivity(\"bogus\") should error")
 	}
 }
+
+func TestActivityCapabilities(t *testing.T) {
+	tests := []struct {
+		activity                                       Activity
+		usesFirstSide, usesScope, usesRation, progress bool
+	}{
+		{ActivityDeckRun, true, true, false, false},
+		{ActivityEndless, true, true, false, false},
+		{ActivityDailyReview, false, false, true, true},
+		{ActivityReference, false, true, false, false},
+	}
+	for _, tt := range tests {
+		if got := tt.activity.UsesFirstSide(); got != tt.usesFirstSide {
+			t.Errorf("%s.UsesFirstSide() = %v, want %v", tt.activity, got, tt.usesFirstSide)
+		}
+		if got := tt.activity.UsesScope(); got != tt.usesScope {
+			t.Errorf("%s.UsesScope() = %v, want %v", tt.activity, got, tt.usesScope)
+		}
+		if got := tt.activity.UsesRation(); got != tt.usesRation {
+			t.Errorf("%s.UsesRation() = %v, want %v", tt.activity, got, tt.usesRation)
+		}
+		if got := tt.activity.UsesProgress(); got != tt.progress {
+			t.Errorf("%s.UsesProgress() = %v, want %v", tt.activity, got, tt.progress)
+		}
+	}
+}
+
+func TestWithoutProgressFallsBackFromTheDailyReviewToADeckRun(t *testing.T) {
+	want := map[Activity]Activity{
+		ActivityDeckRun:     ActivityDeckRun,
+		ActivityEndless:     ActivityEndless,
+		ActivityDailyReview: ActivityDeckRun,
+		ActivityReference:   ActivityReference,
+	}
+	for activity, fallback := range want {
+		if got := activity.WithoutProgress(); got != fallback {
+			t.Errorf("%s.WithoutProgress() = %s, want %s", activity, got, fallback)
+		}
+	}
+}

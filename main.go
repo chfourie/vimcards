@@ -138,8 +138,8 @@ func main() {
 	// default drill rather than silently ignoring the flag.
 	if daily {
 		chosen.Activity = core.ActivityDailyReview
-	} else if chosen.Activity == core.ActivityDailyReview {
-		chosen.Activity = core.ActivityDeckRun
+	} else {
+		chosen.Activity = chosen.Activity.WithoutProgress()
 	}
 
 	dailyIO := tui.DailyReviewIO{

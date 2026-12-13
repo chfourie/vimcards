@@ -29,3 +29,30 @@ func ParseActivity(s string) (Activity, error) {
 		return "", fmt.Errorf("unknown activity %q (valid: deck-run, endless, daily-review, reference)", s)
 	}
 }
+
+// UsesFirstSide reports whether the Activity is a drill, the only Activities
+// that choose which side a card shows first.
+func (a Activity) UsesFirstSide() bool {
+	return a == ActivityDeckRun || a == ActivityEndless
+}
+
+// UsesScope reports whether the Activity covers only the selected
+// categories; the Daily Review always covers the whole Deck.
+func (a Activity) UsesScope() bool { return a != ActivityDailyReview }
+
+// UsesRation reports whether the Activity introduces New cards by the Ration.
+func (a Activity) UsesRation() bool { return a == ActivityDailyReview }
+
+// UsesProgress reports whether the Activity reads and changes Progress: only
+// the Daily Review does.
+func (a Activity) UsesProgress() bool { return a == ActivityDailyReview }
+
+// WithoutProgress is the Activity to start where Progress is out of reach,
+// such as a frontend with no Daily Review: a Deck Run in place of an Activity
+// that uses Progress, otherwise the Activity itself.
+func (a Activity) WithoutProgress() Activity {
+	if a.UsesProgress() {
+		return ActivityDeckRun
+	}
+	return a
+}

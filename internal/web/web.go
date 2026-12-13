@@ -127,11 +127,8 @@ func (s *server) getSetup(w http.ResponseWriter, _ *http.Request) {
 	}
 
 	lastUsed := settings.Load(s.configDir)
-	// The web frontend has no Daily Review, so a last-used one falls back to
-	// the default drill.
-	if lastUsed.Activity == core.ActivityDailyReview {
-		lastUsed.Activity = core.ActivityDeckRun
-	}
+	// The web frontend has no Progress, so it offers no Daily Review.
+	lastUsed.Activity = lastUsed.Activity.WithoutProgress()
 
 	writeJSON(w, setupJSON{
 		PacksDir: loaded.PacksDir, DeckSize: len(d),
@@ -222,7 +219,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	if activity == core.ActivityDailyReview {
+	if activity.UsesProgress() {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("the Daily Review is not available in the web frontend"))
 		return
 	}

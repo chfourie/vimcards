@@ -6,6 +6,7 @@ package deck
 import (
 	"embed"
 	"fmt"
+	"strings"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
@@ -28,6 +29,16 @@ func layerOf(packName string) core.Layer {
 		return core.LayerShipped
 	}
 	return core.LayerOwn
+}
+
+// ShippedNames lists the Packs vimcards ships, by name.
+func ShippedNames() []string {
+	entries, _ := shippedPacks.ReadDir("packs")
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, strings.TrimSuffix(e.Name(), packFileExt))
+	}
+	return names
 }
 
 // Shipped returns the embedded version of the shipped Pack called name.

@@ -76,9 +76,9 @@ func parse(data []byte) (core.Progress, error) {
 	return progress, nil
 }
 
-func (e entry) progress() (core.CardID, core.CardProgress, error) {
-	fail := func(err error) (core.CardID, core.CardProgress, error) {
-		return core.CardID{}, core.CardProgress{}, err
+func (e entry) progress() (core.Identity, core.CardProgress, error) {
+	fail := func(err error) (core.Identity, core.CardProgress, error) {
+		return core.Identity{}, core.CardProgress{}, err
 	}
 	switch {
 	case e.Mode == "":
@@ -96,7 +96,7 @@ func (e entry) progress() (core.CardID, core.CardProgress, error) {
 	if err != nil {
 		return fail(fmt.Errorf("introduced: %w", err))
 	}
-	return core.CardID{Mode: e.Mode, Keys: e.Keys},
+	return core.Identity{Mode: e.Mode, Keys: e.Keys},
 		core.CardProgress{Box: e.Box, Due: due, Introduced: introduced}, nil
 }
 

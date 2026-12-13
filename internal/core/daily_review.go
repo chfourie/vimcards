@@ -11,8 +11,8 @@ const DefaultRation = 15
 // like a Deck Run. Each grade updates the Progress it was started with.
 type DailyReview struct {
 	queue    []Card
-	isNew    map[CardID]bool
-	answered map[CardID]bool
+	isNew    map[Identity]bool
+	answered map[Identity]bool
 	flipped  bool
 	requeued int
 	progress Progress
@@ -24,8 +24,8 @@ type DailyReview struct {
 // works on its own copy of progress.
 func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src rand.Source) *DailyReview {
 	r := &DailyReview{
-		isNew:    map[CardID]bool{},
-		answered: map[CardID]bool{},
+		isNew:    map[Identity]bool{},
+		answered: map[Identity]bool{},
 		progress: progress.clone(),
 		today:    today,
 	}
@@ -38,7 +38,7 @@ func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src ra
 	rationLeft := max(0, ration-r.progress.introducedOn(today))
 	newCards := newCardsInIntroductionOrder(deck, r.progress)
 	for _, card := range newCards[:min(rationLeft, len(newCards))] {
-		r.isNew[card.ID()] = true
+		r.isNew[card.Identity()] = true
 		r.queue = append(r.queue, card)
 	}
 	return r
@@ -47,7 +47,7 @@ func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src ra
 func dueCards(deck Deck, progress Progress, today Date) []Card {
 	var due []Card
 	for _, card := range deck {
-		if p, reviewed := progress[card.ID()]; reviewed && p.isDue(today) {
+		if p, reviewed := progress[card.Identity()]; reviewed && p.isDue(today) {
 			due = append(due, card)
 		}
 	}
@@ -59,7 +59,7 @@ func dueCards(deck Deck, progress Progress, today Date) []Card {
 func newCardsInIntroductionOrder(deck Deck, progress Progress) []Card {
 	var newCards []Card
 	for _, card := range deck {
-		if _, reviewed := progress[card.ID()]; !reviewed {
+		if _, reviewed := progress[card.Identity()]; !reviewed {
 			newCards = append(newCards, card)
 		}
 	}
@@ -75,7 +75,7 @@ func (r *DailyReview) Current() (card Card, ok bool) {
 
 func (r *DailyReview) CurrentIsNew() bool {
 	card, ok := r.Current()
-	return ok && r.isNew[card.ID()]
+	return ok && r.isNew[card.Identity()]
 }
 
 func (r *DailyReview) VisibleSide() Side {
@@ -104,10 +104,10 @@ func (r *DailyReview) Grade(gotIt bool) {
 		r.queue = append(r.queue, card)
 		r.requeued++
 	}
-	r.recordFirstAnswerOfTheDay(card.ID(), gotIt)
+	r.recordFirstAnswerOfTheDay(card.Identity(), gotIt)
 }
 
-func (r *DailyReview) recordFirstAnswerOfTheDay(id CardID, gotIt bool) {
+func (r *DailyReview) recordFirstAnswerOfTheDay(id Identity, gotIt bool) {
 	if r.answered[id] {
 		return
 	}

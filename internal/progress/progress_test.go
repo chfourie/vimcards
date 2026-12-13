@@ -179,7 +179,7 @@ func TestSavingAfterAReviewKeepsProgressForCardsNotInTheCurrentDeck(t *testing.T
 	}
 
 	want := sampleProgress()
-	want[core.CardID{Mode: core.ModeNormal, Keys: "dd"}] = core.CardProgress{
+	want[core.Identity{Mode: core.ModeNormal, Keys: "dd"}] = core.CardProgress{
 		Box:        2,
 		Due:        core.NewDate(2026, time.March, 3),
 		Introduced: today,

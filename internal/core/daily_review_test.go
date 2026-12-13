@@ -14,7 +14,7 @@ func march(day int) Date { return NewDate(2026, time.March, day) }
 
 var day1 = march(1)
 
-func cardID(keys string) CardID { return CardID{Mode: ModeNormal, Keys: keys} }
+func identity(keys string) Identity { return Identity{Mode: ModeNormal, Keys: keys} }
 
 // answer is one card as a frontend saw it dealt during a Daily Review.
 type answer struct {
@@ -92,7 +92,7 @@ func TestDailyReviewIntroducesTheRationOfNewCardsInDeckOrder(t *testing.T) {
 
 func assertProgress(t *testing.T, progress Progress, keys string, want CardProgress) {
 	t.Helper()
-	got, ok := progress[cardID(keys)]
+	got, ok := progress[identity(keys)]
 	if !ok {
 		t.Errorf("card %q has no Progress, want %+v", keys, want)
 		return
@@ -143,7 +143,7 @@ func TestCardGotEveryTimeItIsDueClimbsTheBoxesWithDoublingWaits(t *testing.T) {
 
 func TestReviewedCardMissedReturnsToBoxOneDueTomorrow(t *testing.T) {
 	deck := testDeck(1)
-	progress := Progress{cardID("k0"): {Box: 4, Due: march(10), Introduced: march(1)}}
+	progress := Progress{identity("k0"): {Box: 4, Due: march(10), Introduced: march(1)}}
 
 	_, progress = reviewOn(t, deck, progress, march(10), "k0")
 
@@ -181,7 +181,7 @@ func TestMissedCardsAreRequeuedUntilEachHasBeenGotOnce(t *testing.T) {
 
 func TestOnlyTheFirstAnswerOfTheDayChangesProgress(t *testing.T) {
 	deck := testDeck(2)
-	progress := Progress{cardID("k0"): {Box: 3, Due: march(5), Introduced: march(1)}}
+	progress := Progress{identity("k0"): {Box: 3, Due: march(5), Introduced: march(1)}}
 	r := NewDailyReview(deck, progress, march(5), testRation, rand.NewPCG(1, 2))
 
 	r.Flip()
@@ -204,7 +204,7 @@ func TestOnlyTheFirstAnswerOfTheDayChangesProgress(t *testing.T) {
 func dueProgress(deck Deck, n int, due Date) Progress {
 	progress := Progress{}
 	for _, card := range deck[:n] {
-		progress[card.ID()] = CardProgress{Box: 1, Due: due, Introduced: due.AddDays(-1)}
+		progress[card.Identity()] = CardProgress{Box: 1, Due: due, Introduced: due.AddDays(-1)}
 	}
 	return progress
 }
@@ -304,10 +304,10 @@ func TestTheNextDayBringsAFreshRation(t *testing.T) {
 func TestEverythingThatBecameDueOverSkippedDaysIsDealtOnReturn(t *testing.T) {
 	deck := testDeck(4)
 	progress := Progress{
-		cardID("k0"): {Box: 1, Due: march(2), Introduced: march(1)},
-		cardID("k1"): {Box: 2, Due: march(3), Introduced: march(1)},
-		cardID("k2"): {Box: 3, Due: march(9), Introduced: march(1)},
-		cardID("k3"): {Box: 4, Due: march(10), Introduced: march(1)},
+		identity("k0"): {Box: 1, Due: march(2), Introduced: march(1)},
+		identity("k1"): {Box: 2, Due: march(3), Introduced: march(1)},
+		identity("k2"): {Box: 3, Due: march(9), Introduced: march(1)},
+		identity("k3"): {Box: 4, Due: march(10), Introduced: march(1)},
 	}
 
 	dealt, after := reviewOn(t, deck, progress, march(9))
@@ -345,11 +345,11 @@ func TestAMissedNewCardIsStillMarkedNewWhenItComesBackRequeued(t *testing.T) {
 }
 
 func TestDailyReviewLeavesTheProgressItWasStartedWithUntouched(t *testing.T) {
-	started := Progress{cardID("k0"): {Box: 2, Due: march(3), Introduced: march(1)}}
+	started := Progress{identity("k0"): {Box: 2, Due: march(3), Introduced: march(1)}}
 
 	reviewOn(t, testDeck(3), started, march(3))
 
-	want := Progress{cardID("k0"): {Box: 2, Due: march(3), Introduced: march(1)}}
+	want := Progress{identity("k0"): {Box: 2, Due: march(3), Introduced: march(1)}}
 	if !maps.Equal(started, want) {
 		t.Errorf("the caller's Progress was changed to %+v", started)
 	}
@@ -357,7 +357,7 @@ func TestDailyReviewLeavesTheProgressItWasStartedWithUntouched(t *testing.T) {
 
 func TestProgressForCardsNoLongerInTheDeckIsKeptAndNeverDealt(t *testing.T) {
 	gone := CardProgress{Box: 3, Due: march(2), Introduced: march(1)}
-	progress := Progress{cardID("no longer in the deck"): gone}
+	progress := Progress{identity("no longer in the deck"): gone}
 
 	dealt, after := reviewOn(t, testDeck(2), progress, march(5))
 
@@ -368,7 +368,7 @@ func TestProgressForCardsNoLongerInTheDeckIsKeptAndNeverDealt(t *testing.T) {
 }
 
 func TestProgressFollowsModeAndKeysNotTheDescription(t *testing.T) {
-	progress := Progress{cardID("dd"): {Box: 2, Due: march(3), Introduced: march(1)}}
+	progress := Progress{identity("dd"): {Box: 2, Due: march(3), Introduced: march(1)}}
 	deck := Deck{
 		{Mode: ModeNormal, Keys: "dd", Description: "reworded since it was introduced"},
 		{Mode: ModeVisual, Keys: "dd", Description: "same keys in another mode"},

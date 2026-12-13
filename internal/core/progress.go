@@ -2,15 +2,6 @@ package core
 
 import "maps"
 
-// CardID identifies a card by its mode and canonical key combination
-// (ADR-0003). Description, alternates and categories are not part of it.
-type CardID struct {
-	Mode Mode
-	Keys string
-}
-
-func (c Card) ID() CardID { return CardID{Mode: c.Mode, Keys: c.Keys} }
-
 const (
 	LowestBox  = 1
 	HighestBox = 5
@@ -29,7 +20,7 @@ func (p CardProgress) isDue(today Date) bool { return !today.Before(p.Due) }
 
 // Progress holds the CardProgress of every card ever reviewed in a Daily
 // Review, including cards no longer in the Deck. A card with no entry is New.
-type Progress map[CardID]CardProgress
+type Progress map[Identity]CardProgress
 
 func (p Progress) clone() Progress {
 	if p == nil {

@@ -7,7 +7,12 @@ import "math/rand/v2"
 // consecutively unless the deck holds only one card. There is no self-grade
 // and no progress; Advance simply deals the next card. Like DeckRun, an
 // EndlessRun is ephemeral: abandoning one loses nothing.
+//
+// A run that takes Typed answers (TakeTypedAnswers) has the user type the
+// keys of a card dealt description side first, wherever they can be typed,
+// and shows how the answer came out. It still grades nothing.
 type EndlessRun struct {
+	typedAnswering
 	deck        Deck
 	firstSide   FirstSide
 	rng         *rand.Rand
@@ -39,6 +44,16 @@ func (r *EndlessRun) deal() {
 	r.index = next
 	r.currentSide = r.firstSide.resolve(r.rng)
 	r.flipped = false
+	r.show(r.Current(), r.currentSide)
+}
+
+// TakeTypedAnswers makes the run take Typed answers from here on, for the
+// current card too unless it has been flipped already.
+func (r *EndlessRun) TakeTypedAnswers() {
+	r.enabled = true
+	if !r.flipped {
+		r.show(r.Current(), r.currentSide)
+	}
 }
 
 // Current returns the card currently being drilled.
@@ -49,9 +64,10 @@ func (r *EndlessRun) Current() Card { return r.deck[r.index] }
 func (r *EndlessRun) CurrentSide() Side { return r.currentSide }
 
 // VisibleSide reports the side actually on display right now, accounting
-// for whether the card has been flipped.
+// for whether the card has been flipped. A Typed answer that has reached its
+// outcome shows the keys side.
 func (r *EndlessRun) VisibleSide() Side {
-	if r.flipped {
+	if r.flipped || r.answer.Outcome != OutcomePending {
 		return r.currentSide.other()
 	}
 	return r.currentSide
@@ -61,8 +77,20 @@ func (r *EndlessRun) VisibleSide() Side {
 // side.
 func (r *EndlessRun) Flipped() bool { return r.flipped }
 
-// Flip reveals the current card's other side.
-func (r *EndlessRun) Flip() { r.flipped = true }
+// Flip reveals the current card's other side. A card answered by typing is
+// not flipped.
+func (r *EndlessRun) Flip() {
+	if !r.AnsweredByTyping() {
+		r.flipped = true
+	}
+}
+
+// TypeKey takes key, one key press in card notation, as the next key of the
+// Typed answer to the current card and reports where the answer stands. Once
+// it is got or missed the card shows its keys side until Advance.
+func (r *EndlessRun) TypeKey(key string) Outcome {
+	return r.typeKey(key)
+}
 
 // Advance deals the next random card, never the identical card just shown
 // unless the deck holds only one card. There is no grading: Endless Mode has

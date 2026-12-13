@@ -93,7 +93,7 @@ func (m *DailyReviewModel) grade(gotIt bool) {
 
 func (m DailyReviewModel) leave() (tea.Model, tea.Cmd) {
 	if m.parent != nil {
-		return m.parent, nil
+		return backToMenu(m.parent)
 	}
 	return m, tea.Quit
 }

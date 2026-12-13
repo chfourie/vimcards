@@ -51,8 +51,11 @@ type SetupModel struct {
 	src     rand.Source
 	onStart func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string)
 
-	dailyIO DailyReviewIO
-	ration  int
+	dailyIO     DailyReviewIO
+	ration      int
+	onRation    func(ration int)
+	gauge       core.Gauge
+	progressErr error
 
 	activity core.Activity
 	first    core.FirstSide
@@ -63,7 +66,7 @@ type SetupModel struct {
 	selected map[string]bool
 
 	// cursor walks a flat item list: 0 = activity, 1 = first side,
-	// 2..2+len(cats) = the category grid in column-major order.
+	// 2 = new per day, then the category grid in column-major order.
 	cursor        int
 	notice        string
 	pendingG      bool // a leading g is armed, waiting for the second g of gg
@@ -110,11 +113,44 @@ func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first cor
 }
 
 // WithDailyReview makes the Daily Review startable from the menu: dailyIO
-// supplies today's date and the stored Progress, and ration is how many New
-// cards a day's review introduces.
-func (m SetupModel) WithDailyReview(dailyIO DailyReviewIO, ration int) SetupModel {
-	m.dailyIO, m.ration = dailyIO, ration
+// supplies today's date and the stored Progress, ration is how many New
+// cards a day's review introduces, and onRation is told whenever the user
+// changes it, the hook for persisting it.
+func (m SetupModel) WithDailyReview(dailyIO DailyReviewIO, ration int, onRation func(int)) SetupModel {
+	m.dailyIO, m.ration, m.onRation = dailyIO, ration, onRation
+	m.reloadProgress()
 	return m
+}
+
+// backToMenuMsg tells the menu it is showing again after an Activity, so
+// the gauge picks up the Progress that Activity wrote.
+type backToMenuMsg struct{}
+
+func backToMenu(menu tea.Model) (tea.Model, tea.Cmd) {
+	return menu, func() tea.Msg { return backToMenuMsg{} }
+}
+
+func (m *SetupModel) reloadProgress() {
+	if m.dailyIO.LoadProgress == nil {
+		return
+	}
+	progress, err := m.dailyIO.LoadProgress()
+	m.progressErr = err
+	if err == nil {
+		m.gauge = core.Summarize(m.deck, progress, m.dailyIO.Today(), m.ration)
+	}
+}
+
+func (m *SetupModel) stepRation(dir int) {
+	ration := core.StepRation(m.ration, dir)
+	if ration == m.ration {
+		return
+	}
+	m.ration = ration
+	if m.onRation != nil {
+		m.onRation(ration)
+	}
+	m.reloadProgress()
 }
 
 func (m SetupModel) Init() tea.Cmd { return nil }
@@ -123,6 +159,8 @@ func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+	case backToMenuMsg:
+		m.reloadProgress()
 	case tea.KeyMsg:
 		if m.showHelp {
 			switch msg.String() {
@@ -173,8 +211,15 @@ func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+const (
+	activityItem = iota
+	firstSideItem
+	rationItem
+	firstCategoryItem
+)
+
 // lastItem is the flat index of the final navigable item.
-func (m SetupModel) lastItem() int { return 1 + len(m.cats) }
+func (m SetupModel) lastItem() int { return firstCategoryItem + len(m.cats) - 1 }
 
 // catRows is the height of the category grid.
 func (m SetupModel) catRows() int {
@@ -185,14 +230,16 @@ func (m SetupModel) catRows() int {
 // options), or jumps the cursor across category columns.
 func (m *SetupModel) horizontal(dir int) {
 	switch m.cursor {
-	case 0:
+	case activityItem:
 		m.activity = cycle(activityOptions, m.activity, dir)
-	case 1:
+	case firstSideItem:
 		m.first = cycle(firstSideOptions, m.first, dir)
+	case rationItem:
+		m.stepRation(dir)
 	default:
-		cat := m.cursor - 2 + dir*m.catRows()
+		cat := m.cursor - firstCategoryItem + dir*m.catRows()
 		if cat >= 0 && cat < len(m.cats) {
-			m.cursor = cat + 2
+			m.cursor = cat + firstCategoryItem
 		}
 	}
 }
@@ -201,12 +248,14 @@ func (m *SetupModel) horizontal(dir int) {
 // field row so space "does the obvious thing" everywhere.
 func (m *SetupModel) toggle() {
 	switch m.cursor {
-	case 0:
+	case activityItem:
 		m.activity = cycle(activityOptions, m.activity, +1)
-	case 1:
+	case firstSideItem:
 		m.first = cycle(firstSideOptions, m.first, +1)
+	case rationItem:
+		m.stepRation(+1)
 	default:
-		cat := m.cats[m.cursor-2]
+		cat := m.cats[m.cursor-firstCategoryItem]
 		m.selected[cat] = !m.selected[cat]
 	}
 }
@@ -357,14 +406,14 @@ func (m SetupModel) View() string {
 func (m SetupModel) menuView() string {
 	header := titleStyle.Render("vimcards") + dimStyle.Render("  ·  set up your drill")
 
-	activityRow := m.fieldRow(0, "Activity", activityChoices(m.activity))
-	firstRow := m.firstSideRow()
+	activityRow := m.fieldRow(activityItem, "Activity", activityChoices(m.activity))
 
 	sections := []string{
 		header,
 		"",
 		activityRow,
-		firstRow,
+		m.firstSideRow(),
+		m.rationRow(),
 		"",
 		m.categoriesHeader(),
 		m.categoriesGrid(),
@@ -387,20 +436,31 @@ func (m SetupModel) fieldRow(index int, label, choices string) string {
 	return m.cursorMarker(index) + fieldLabel.Render(label) + choices
 }
 
-// firstSideRow renders the First side field, dimmed and annotated when the
-// Reference activity is selected: First side is a drill-only setting and has
-// no effect on a read-only Reference.
+var dimFieldLabel = lipgloss.NewStyle().Foreground(faint).Width(14)
+
+// firstSideRow renders the First side field, dimmed and annotated unless a
+// drill is selected: First side is a drill-only setting.
 func (m SetupModel) firstSideRow() string {
-	if m.activity == core.ActivityReference {
-		label := lipgloss.NewStyle().Foreground(faint).Width(14).Render("First side")
+	if m.activity == core.ActivityReference || m.activity == core.ActivityDailyReview {
 		choices := make([]string, len(firstSideOptions))
 		for i, opt := range firstSideOptions {
 			choices[i] = faintStyle.Render("○ " + string(opt))
 		}
-		note := faintStyle.Render(strings.Join(choices, "   ") + "   (not used by Reference)")
-		return m.cursorMarker(1) + label + note
+		note := faintStyle.Render(strings.Join(choices, "   ") +
+			"   (not used by " + activityLabels[m.activity] + ")")
+		return m.cursorMarker(firstSideItem) + dimFieldLabel.Render("First side") + note
 	}
-	return m.fieldRow(1, "First side", firstSideChoices(m.first))
+	return m.fieldRow(firstSideItem, "First side", firstSideChoices(m.first))
+}
+
+// rationRow renders the Daily Review's Ration, dimmed for other Activities.
+func (m SetupModel) rationRow() string {
+	value := "‹ " + itoa(m.ration) + " ›"
+	if m.activity != core.ActivityDailyReview {
+		return m.cursorMarker(rationItem) + dimFieldLabel.Render("New per day") +
+			faintStyle.Render(value+"   (Daily Review only)")
+	}
+	return m.fieldRow(rationItem, "New per day", choiceOn.Render(value))
 }
 
 func (m SetupModel) cursorMarker(index int) string {
@@ -440,6 +500,9 @@ func (m SetupModel) categoriesHeader() string {
 			selected++
 		}
 	}
+	if m.activity == core.ActivityDailyReview {
+		return "  " + dimFieldLabel.Render("Categories") + m.gaugeLine()
+	}
 	summary := itoa(selected) + " of " + itoa(len(m.cats)) + " selected  ·  " +
 		itoa(m.inScopeCards()) + " cards in scope"
 	style := dimStyle
@@ -447,6 +510,17 @@ func (m SetupModel) categoriesHeader() string {
 		style = noticeStyle
 	}
 	return "  " + fieldLabel.Render("Categories") + style.Render(summary)
+}
+
+// gaugeLine stands in for the "cards in scope" counter while the Daily
+// Review is selected, since the review ignores the category selection.
+func (m SetupModel) gaugeLine() string {
+	if m.progressErr != nil {
+		return noticeStyle.Render(m.progressErr.Error() + " (Daily Review unavailable)")
+	}
+	g := m.gauge
+	return dimStyle.Render("due " + itoa(g.Due) + " · new " + itoa(g.New) + " · essential " +
+		itoa(g.EssentialKnown) + "/" + itoa(g.EssentialTotal) + " known")
 }
 
 // categoriesGrid renders the category multi-select as a column-major
@@ -481,15 +555,19 @@ func (m SetupModel) categoriesGrid() string {
 func (m SetupModel) categoryCell(i, nameWidth, countWidth int) string {
 	cat := m.cats[i]
 
-	check, name := checkOffStyle.Render("· "), catOffStyle
+	checkOn, checkOff, nameOn, nameOff := checkOnStyle, checkOffStyle, catOnStyle, catOffStyle
+	if m.activity == core.ActivityDailyReview {
+		checkOn, checkOff, nameOn, nameOff = faintStyle, faintStyle, faintStyle, faintStyle
+	}
+	check, name := checkOff.Render("· "), nameOff
 	if m.selected[cat] {
-		check, name = checkOnStyle.Render("✓ "), catOnStyle
+		check, name = checkOn.Render("✓ "), nameOn
 	}
 
 	pad := strings.Repeat(" ", nameWidth-lipgloss.Width(cat)+2)
 	count := strings.Repeat(" ", countWidth-len(itoa(m.counts[cat]))) + itoa(m.counts[cat])
 
-	return m.cursorMarker(i+2) + check + name.Render(cat) + pad + faintStyle.Render(count)
+	return m.cursorMarker(i+firstCategoryItem) + check + name.Render(cat) + pad + faintStyle.Render(count)
 }
 
 func (m SetupModel) hints() string {

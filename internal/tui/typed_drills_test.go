@@ -185,3 +185,53 @@ func TestAPracticeRoundIsAnsweredOnTheTypingScreenThenShownOnTheAnswerScreen(t *
 		t.Errorf("a typed practice round saved Progress %d times, want never", *saves)
 	}
 }
+
+// endlessScreen is the Endless Mode screen over cards, each dealt on
+// firstSide.
+func endlessScreen(firstSide core.FirstSide, cards ...core.Card) EndlessModel {
+	return NewEndless(core.NewEndlessRun(core.Deck(cards), rand.NewPCG(1, 2), firstSide))
+}
+
+func TestAnEndlessModeCardIsAnsweredOnTheTypingScreenThenShownOnTheAnswerScreen(t *testing.T) {
+	typing := endlessScreen(core.FirstSideDescription, findFiles)
+	shows(t, typing, "Endless Mode", "Find files", "type the keys")
+	hides(t, typing, "<leader>ff", "flip")
+
+	typing = send(typing, " ", "f").(EndlessModel)
+	shows(t, typing, "Find files", "<Space>f")
+	hides(t, typing, "<leader>ff", "got it", "missed it")
+
+	gotIt := send(typing, "f")
+	shows(t, gotIt, "got it", "<Space>ff", "<leader>ff", "<leader><Space>", "space/enter")
+	hides(t, gotIt, "missed it", "Find files")
+
+	for _, moveOn := range []string{" ", "enter", "ctrl+m"} {
+		missedIt := send(endlessScreen(core.FirstSideDescription, findFiles), " ", "f", "g")
+		shows(t, missedIt, "missed it", "<Space>fg", "<leader>ff", "<leader><Space>", "space/enter")
+		hides(t, missedIt, "got it", "Find files")
+
+		next := send(missedIt, moveOn).(EndlessModel)
+		shows(t, next, "Find files", "type the keys")
+		hides(t, next, "missed it", "<leader>ff")
+		if !onTypingScreen(next.run) {
+			t.Errorf("%s on the answer screen should deal the next card for a Typed answer", moveOn)
+		}
+	}
+}
+
+func TestAnEndlessModeCardShownKeysSideFirstStillFlips(t *testing.T) {
+	flipping := endlessScreen(core.FirstSideKeys, findFiles)
+	shows(t, flipping, "<leader>ff", "flip")
+	hides(t, flipping, "type the keys", "Find files")
+
+	flipped := send(flipping, "z", " ").(EndlessModel)
+	if !flipped.run.Flipped() {
+		t.Fatal("space should flip a card shown keys side first")
+	}
+	shows(t, flipped, "Find files", "next card")
+	hides(t, flipped, "you typed", "got it", "missed it")
+
+	if next := send(flipped, " ").(EndlessModel); next.run.Flipped() {
+		t.Error("space on a flipped card should deal the next card")
+	}
+}

@@ -96,7 +96,8 @@ func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
 	}
 	directRun := answered(New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideDescription)))
 	keysFirstRun := New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys))
-	directEndless := NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideDescription))
+	directEndless := answered(NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideDescription)))
+	keysFirstEndless := NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys))
 	helpCloses := func(o outcome) bool { return !o.showsHelp() }
 
 	cases := []struct {
@@ -111,8 +112,9 @@ func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
 		{"a Deck Run's answer screen launched directly", directRun, "quits", outcome.quits},
 		{"a keys-first Deck Run launched directly", keysFirstRun, "quits", outcome.quits},
 		{"a Deck Run's help", send(directRun, "?"), "closes help", helpCloses},
-		{"Endless Mode from the menu", send(menu(core.ActivityEndless), "enter"), "returns to the menu", outcome.showsMenu},
-		{"Endless Mode launched directly", directEndless, "quits", outcome.quits},
+		{"Endless Mode's answer screen from the menu", answered(send(menu(core.ActivityEndless), "enter")), "returns to the menu", outcome.showsMenu},
+		{"Endless Mode's answer screen launched directly", directEndless, "quits", outcome.quits},
+		{"keys-first Endless Mode launched directly", keysFirstEndless, "quits", outcome.quits},
 		{"Endless Mode's help", send(directEndless, "?"), "closes help", helpCloses},
 		{"a Daily Review's answer screen from the menu", answered(dailyReviewCard(menu(core.ActivityDailyReview))), "returns to the menu", outcome.showsMenu},
 		{"a Daily Review's answer screen launched directly", answered(dailyReviewCard(nil)), "quits", outcome.quits},
@@ -154,6 +156,9 @@ func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
 		return New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys))
 	}
 	endless := func() Screen { return send(menu(core.ActivityEndless), "enter") }
+	keysFirstEndless := func() Screen {
+		return NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys))
+	}
 	helpCloses := func(o outcome) bool { return !o.showsHelp() }
 
 	cases := []struct {
@@ -178,13 +183,18 @@ func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
 		{"a Deck Run's help", func() Screen { return send(answered(deckRun()), "?") }, "closes help", func(o outcome) bool {
 			return !o.showsHelp() && onAnswerScreen(o.screen.(Model).run)
 		}},
-		{"Endless Mode", endless, "flips the card", func(o outcome) bool {
+		{"keys-first Endless Mode", keysFirstEndless, "flips the card", func(o outcome) bool {
 			return o.screen.(EndlessModel).run.Flipped()
 		}},
-		{"a flipped Endless Mode card", func() Screen { return send(endless(), " ") }, "deals the next card", func(o outcome) bool {
+		{"a flipped Endless Mode card", func() Screen { return send(keysFirstEndless(), " ") }, "deals the next card", func(o outcome) bool {
 			return !o.screen.(EndlessModel).run.Flipped()
 		}},
-		{"Endless Mode's help", func() Screen { return send(endless(), "?") }, "closes help", helpCloses},
+		{"Endless Mode's answer screen", func() Screen { return answered(endless()) }, "deals the next card", func(o outcome) bool {
+			return onTypingScreen(o.screen.(EndlessModel).run)
+		}},
+		{"Endless Mode's help", func() Screen { return send(answered(endless()), "?") }, "closes help", func(o outcome) bool {
+			return !o.showsHelp() && onAnswerScreen(o.screen.(EndlessModel).run)
+		}},
 		{"a Daily Review's answer screen", func() Screen { return answered(dailyReviewCard(nil)) }, "moves on to the next card", func(o outcome) bool {
 			review := o.screen.(DailyReviewModel).review
 			return review.Requeued() == 1 && onTypingScreen(review)
@@ -225,7 +235,9 @@ func TestCtrlCQuitsFromEveryScreen(t *testing.T) {
 		"a Deck Run's typing screen": send(menu, "enter"),
 		"a Deck Run's answer screen": answered(send(menu, "enter")),
 		"a keys-first Deck Run":      New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys)),
-		"Endless Mode":               send(sampleMenu(core.ActivityEndless), "enter"),
+		"Endless Mode, typing":       send(sampleMenu(core.ActivityEndless), "enter"),
+		"Endless Mode, answered":     answered(send(sampleMenu(core.ActivityEndless), "enter")),
+		"keys-first Endless Mode":    NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideKeys)),
 		"a Daily Review, typing":     dailyReviewCard(menu),
 		"a Daily Review, answered":   answered(dailyReviewCard(menu)),
 		"Today's keys":               todaysKeys,

@@ -18,8 +18,10 @@ type EndlessModel struct {
 	width, height int
 }
 
-// NewEndless returns a TUI model driving the given Endless Mode run.
+// NewEndless returns a TUI model driving the given Endless Mode run. The
+// terminal hears the keys the user presses, so the run takes Typed answers.
 func NewEndless(run *core.EndlessRun) EndlessModel {
+	run.TakeTypedAnswers()
 	return EndlessModel{run: run}
 }
 
@@ -37,6 +39,9 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			}
 			return m, nil
 		}
+		if onTypingScreen(m.run) {
+			return typingScreenKey(m, m.run, msg)
+		}
 		switch controlKey(msg) {
 		case "q", "ctrl+c":
 			return m, tea.Quit
@@ -48,7 +53,7 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case "?":
 			m.showHelp = true
 		case "space", "enter":
-			if m.run.Flipped() {
+			if m.run.Flipped() || onAnswerScreen(m.run) {
 				m.run.Advance()
 			} else {
 				m.run.Flip()
@@ -88,6 +93,9 @@ func (m EndlessModel) cardView() string {
 	} else {
 		hint = keyHint("space/enter", "flip") + faintStyle.Render("   ·   ") +
 			keyHint("?", "help") + faintStyle.Render("   ·   ") + leaveHint(m.parent != nil)
+	}
+	if typedFace, typedHint, typed := typedAnswerCard(m.run, card, menuWhen(m.parent != nil)); typed {
+		face, hint = typedFace, typedHint
 	}
 
 	return lipgloss.JoinVertical(lipgloss.Center,

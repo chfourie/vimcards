@@ -30,13 +30,13 @@ func onAnswerScreen(drill typedDrill) bool {
 }
 
 // typingScreenKey handles a key press on the typing screen that screen is
-// showing for drill: ctrl+c pauses, and every other key is the next key of
-// the Typed answer.
+// showing for drill: the pause key pauses, and every other key is the next
+// key of the Typed answer.
 func typingScreenKey(screen pausableScreen, drill pausableDrill, msg tea.KeyPressMsg) (Screen, tea.Cmd) {
-	if controlKey(msg) == "ctrl+c" {
+	switch key, ok := keyNotation(msg); {
+	case key == core.PauseKey:
 		return pauseScreen{paused: screen, drill: drill}, nil
-	}
-	if key, ok := keyNotation(msg); ok {
+	case ok:
 		drill.TypeKey(key)
 	}
 	return screen, nil

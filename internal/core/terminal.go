@@ -27,9 +27,9 @@ func (t Terminal) String() string {
 	return "a classic terminal"
 }
 
-// pauseKey is reserved while a Typed answer is pending: it pauses, so it
-// never arrives as answer input.
-const pauseKey key = "<C-c>"
+// PauseKey is the one key, in card notation, reserved while a Typed answer
+// is pending: it pauses, so it never arrives as answer input.
+const PauseKey = "<C-c>"
 
 // commandModifier is the Command key, which the operating system keeps to
 // itself.
@@ -45,7 +45,7 @@ const classicControlCharacters = "abcdefghjklnopqrstuvwxyz" + `\]^_`
 func (t Terminal) reports(pressed key) bool {
 	modifiers, name := pressed.chord()
 	switch {
-	case pressed == pauseKey, strings.Contains(modifiers, commandModifier):
+	case pressed == PauseKey, strings.Contains(modifiers, commandModifier):
 		return false
 	case t == TerminalKitty:
 		return true

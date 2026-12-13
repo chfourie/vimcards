@@ -1,6 +1,6 @@
 # Typed answers stay in the terminal, on the kitty keyboard protocol
 
-A Typed answer needs vimcards to hear exactly which key was pressed. A classic terminal cannot say: `<C-i>` and `<Tab>` arrive as the same byte, as do `<C-m>` and `<CR>`, and `<C-[>` and `<Esc>`, while `<C-Space>`, `<C-/>` and `<S-CR>` arrive mangled. We keep the terminal TUI as the one place Typed answers happen and move it to Bubble Tea v2, which turns on the kitty keyboard protocol where the terminal supports it and reports whether it does. A card whose keys cannot reach vimcards in the terminal at hand is Self-graded instead, card by card.
+A Typed answer needs vimcards to hear exactly which key was pressed. A classic terminal cannot say: `<C-i>` and `<Tab>` arrive as the same byte, as do `<C-m>` and `<CR>`, and `<C-[>` and `<Esc>`, while `<C-/>` arrives as `<C-_>`, `<S-CR>` as `<CR>`, and an Alt chord as whatever character the terminal types for it. `<C-Space>` and `<C-^>` do arrive intact. We keep the terminal TUI as the one place Typed answers happen and move it to Bubble Tea v2, which turns on the kitty keyboard protocol where the terminal supports it and reports whether it does. A card whose keys cannot reach vimcards in the terminal at hand is Self-graded instead, card by card.
 
 ## Considered Options
 

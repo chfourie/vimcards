@@ -36,8 +36,7 @@ func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src ra
 	})
 
 	rationLeft := max(0, ration-r.progress.introducedOn(today))
-	newCards := newCardsInIntroductionOrder(deck, r.progress)
-	for _, card := range newCards[:min(rationLeft, len(newCards))] {
+	for _, card := range newCardsToIntroduce(deck, r.progress, rationLeft) {
 		r.isNew[card.Identity()] = true
 		r.queue = append(r.queue, card)
 	}
@@ -52,18 +51,6 @@ func dueCards(deck Deck, progress Progress, today Date) []Card {
 		}
 	}
 	return due
-}
-
-// newCardsInIntroductionOrder lists every New card of deck in the order the
-// Daily Review introduces them: Deck order.
-func newCardsInIntroductionOrder(deck Deck, progress Progress) []Card {
-	var newCards []Card
-	for _, card := range deck {
-		if _, reviewed := progress[card.Identity()]; !reviewed {
-			newCards = append(newCards, card)
-		}
-	}
-	return newCards
 }
 
 func (r *DailyReview) Current() (card Card, ok bool) {

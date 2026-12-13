@@ -52,5 +52,6 @@ func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (a app) View() tea.View {
 	view := tea.NewView(a.screen.View())
 	view.AltScreen = true
+	view.KeyboardEnhancements.ReportAlternateKeys = true
 	return view
 }

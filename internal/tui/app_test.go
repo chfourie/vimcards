@@ -56,3 +56,11 @@ func TestTheAppLearnsWhetherTheTerminalHasTheKittyKeyboardProtocol(t *testing.T)
 		t.Error("a terminal answering with no enhancements on lacks the protocol")
 	}
 }
+
+func TestTheAppAsksTheTerminalToSayWhatAShiftedKeyTypes(t *testing.T) {
+	view := newApp(sampleMenu(core.ActivityDeckRun)).View()
+
+	if !view.KeyboardEnhancements.ReportAlternateKeys {
+		t.Error("the app should ask for alternate keys, so <C-^> arrives as more than ctrl+shift+6")
+	}
+}

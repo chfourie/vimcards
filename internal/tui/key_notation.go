@@ -58,23 +58,44 @@ func keyNotation(msg tea.KeyPressMsg) (notation string, ok bool) {
 	return "<" + strings.Join(append(modifiers, name), "-") + ">", true
 }
 
-// shiftedCharacter spells the character key of msg. Without Ctrl, Shift
-// gives the character it types, a capital for a letter, in place of an S
-// modifier: <A-J>, not <A-S-j>.
+// usShiftedSymbols is what Shift types with each symbol key of a US
+// keyboard: the layout assumed where the terminal does not say what a
+// shifted key types.
+var usShiftedSymbols = map[rune]rune{
+	'`': '~', '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^',
+	'7': '&', '8': '*', '9': '(', '0': ')', '-': '_', '=': '+',
+	'[': '{', ']': '}', '\\': '|', ';': ':', '\'': '"', ',': '<', '.': '>', '/': '?',
+}
+
+// shiftedCharacter spells the character key of msg. Shift gives the
+// character it types in place of an S modifier, <A-J> and <C-^>, not <A-S-j>
+// and <C-S-6>; only a letter held with Ctrl keeps the S, since Ctrl takes no
+// notice of a letter's case: <C-S-x>.
 func shiftedCharacter(msg tea.KeyPressMsg, modifiers []string) (character string, remaining []string) {
+	shifted := shiftedCode(msg)
+	if shifted == 0 || msg.Mod.Contains(tea.ModCtrl) && unicode.IsLetter(shifted) {
+		return string(msg.Code), modifiers
+	}
 	withoutShift := make([]string, 0, len(modifiers))
 	for _, modifier := range modifiers {
 		if modifier != "S" {
 			withoutShift = append(withoutShift, modifier)
 		}
 	}
-	shiftOnly := msg.Mod.Contains(tea.ModShift) && !msg.Mod.Contains(tea.ModCtrl)
+	return string(shifted), withoutShift
+}
+
+// shiftedCode is the character the key of msg types with Shift held, 0 when
+// Shift is not held or nothing says what it types.
+func shiftedCode(msg tea.KeyPressMsg) rune {
 	switch {
-	case shiftOnly && msg.ShiftedCode != 0:
-		return string(msg.ShiftedCode), withoutShift
-	case shiftOnly && unicode.IsLetter(msg.Code):
-		return string(unicode.ToUpper(msg.Code)), withoutShift
+	case !msg.Mod.Contains(tea.ModShift):
+		return 0
+	case msg.ShiftedCode != 0:
+		return msg.ShiftedCode
+	case unicode.IsLetter(msg.Code):
+		return unicode.ToUpper(msg.Code)
 	default:
-		return string(msg.Code), modifiers
+		return usShiftedSymbols[msg.Code]
 	}
 }

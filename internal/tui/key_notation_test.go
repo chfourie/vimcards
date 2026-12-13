@@ -63,6 +63,36 @@ func TestAKeyPressBecomesCardNotation(t *testing.T) {
 	}
 }
 
+func TestAShiftedSymbolHeldWithCtrlOrAltIsSpelledAsTheSymbolItTypes(t *testing.T) {
+	const ctrlShift, altShift = tea.ModCtrl | tea.ModShift, tea.ModAlt | tea.ModShift
+	presses := []struct {
+		name  string
+		press tea.KeyPressMsg
+		want  string
+	}{
+		{"ctrl+shift+6 reported with the key it types", tea.KeyPressMsg{Code: '6', Mod: ctrlShift, ShiftedCode: '^'}, "<C-^>"},
+		{"ctrl+shift+2 reported with the key it types", tea.KeyPressMsg{Code: '2', Mod: ctrlShift, ShiftedCode: '@'}, "<C-@>"},
+		{"ctrl+shift+- reported with the key it types", tea.KeyPressMsg{Code: '-', Mod: ctrlShift, ShiftedCode: '_'}, "<C-_>"},
+		{"ctrl+shift+ß on a German layout", tea.KeyPressMsg{Code: 'ß', Mod: ctrlShift, ShiftedCode: '?'}, "<C-?>"},
+		{"alt+shift+1 reported with the key it types", tea.KeyPressMsg{Code: '1', Mod: altShift, ShiftedCode: '!'}, "<A-!>"},
+		{"ctrl+shift+6 alone", tea.KeyPressMsg{Code: '6', Mod: ctrlShift}, "<C-^>"},
+		{"ctrl+shift+2 alone", tea.KeyPressMsg{Code: '2', Mod: ctrlShift}, "<C-@>"},
+		{"ctrl+shift+- alone", tea.KeyPressMsg{Code: '-', Mod: ctrlShift}, "<C-_>"},
+		{"ctrl+shift+/ alone", tea.KeyPressMsg{Code: '/', Mod: ctrlShift}, "<C-?>"},
+		{"alt+shift+1 alone", tea.KeyPressMsg{Code: '1', Mod: altShift}, "<A-!>"},
+		{"ctrl+alt+shift+[ alone", tea.KeyPressMsg{Code: '[', Mod: ctrlShift | tea.ModAlt}, "<C-A-{>"},
+		{"ctrl+6", tea.KeyPressMsg{Code: '6', Mod: tea.ModCtrl}, "<C-6>"},
+		{"ctrl+shift+x reported with the key it types", tea.KeyPressMsg{Code: 'x', Mod: ctrlShift, ShiftedCode: 'X'}, "<C-S-x>"},
+		{"ctrl+shift+ß with nothing to say what it types", tea.KeyPressMsg{Code: 'ß', Mod: ctrlShift}, "<C-S-ß>"},
+	}
+	for _, tc := range presses {
+		got, ok := keyNotation(tc.press)
+		if !ok || got != tc.want {
+			t.Errorf("%s is %q (a key: %v), want %q", tc.name, got, ok, tc.want)
+		}
+	}
+}
+
 func TestAKeyCardNotationCannotWriteIsNoKey(t *testing.T) {
 	for name, press := range map[string]tea.KeyPressMsg{
 		"caps lock":  {Code: tea.KeyCapsLock},

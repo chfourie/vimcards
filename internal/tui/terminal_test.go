@@ -279,3 +279,103 @@ func TestTheMenuStillSaysHowManyCardsWillFlipOnTheWayBackFromADrill(t *testing.T
 	}
 	shows(t, back.screen, "2 cards will "+flipNote)
 }
+
+// typedIn reports how the program in a terminal, a Deck Run over a card with
+// keys alone on show, takes press: the screen it leaves, and whether the
+// card was answered by typing at all.
+func typedIn(terminalAnswer tea.Msg, keys string, press tea.KeyPressMsg) (answer Screen, typed bool) {
+	card := core.Card{Mode: core.ModeNormal, Description: "What the keys do", Keys: keys}
+	run := core.NewDeckRun(core.Deck{card}, rand.NewPCG(1, 2), core.FirstSideDescription, core.AnswerType)
+	program := running(New(run), terminalAnswer)
+	typed = run.AnsweredByTyping()
+	return after(program, press).screen, typed
+}
+
+func TestTheKeysAClassicTerminalReportsAnswerTheirCards(t *testing.T) {
+	const ctrl = tea.ModCtrl
+	asAClassicTerminalReportsThem := []struct {
+		card  string
+		press tea.KeyPressMsg
+	}{
+		{"<Esc>", tea.KeyPressMsg{Code: tea.KeyEscape}},
+		{"<C-[>", tea.KeyPressMsg{Code: tea.KeyEscape}},
+		{"<CR>", tea.KeyPressMsg{Code: tea.KeyEnter}},
+		{"<C-m>", tea.KeyPressMsg{Code: tea.KeyEnter}},
+		{"<Tab>", tea.KeyPressMsg{Code: tea.KeyTab}},
+		{"<S-Tab>", tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}},
+		{"<BS>", tea.KeyPressMsg{Code: tea.KeyBackspace}},
+		{"<C-h>", tea.KeyPressMsg{Code: 'h', Mod: ctrl}},
+		{"<C-j>", tea.KeyPressMsg{Code: 'j', Mod: ctrl}},
+		{"<C-w>", tea.KeyPressMsg{Code: 'w', Mod: ctrl}},
+		{"<C-Space>", tea.KeyPressMsg{Code: tea.KeySpace, Mod: ctrl}},
+		{`<C-\>`, tea.KeyPressMsg{Code: '\\', Mod: ctrl}},
+		{"<C-]>", tea.KeyPressMsg{Code: ']', Mod: ctrl}},
+		{"<C-^>", tea.KeyPressMsg{Code: '^', Mod: ctrl}},
+		{"<C-_>", tea.KeyPressMsg{Code: '_', Mod: ctrl}},
+		{"<Up>", tea.KeyPressMsg{Code: tea.KeyUp}},
+		{"G", tea.KeyPressMsg{Code: 'g', Mod: tea.ModShift, ShiftedCode: 'G', Text: "G"}},
+		{"<leader>", tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}},
+	}
+	for _, tc := range asAClassicTerminalReportsThem {
+		answer, typed := typedIn(silence, tc.card, tc.press)
+		if !typed {
+			t.Errorf("%s is flipped in a classic terminal, want it typed", tc.card)
+			continue
+		}
+		if !strings.Contains(answer.View(), "got it") {
+			t.Errorf("%s as a classic terminal reports it does not answer its card:\n%s", tc.card, answer.View())
+		}
+	}
+}
+
+func TestTheKeysOnlyTheKittyProtocolReportsAnswerTheirCardsInATerminalThatHasIt(t *testing.T) {
+	const ctrl, shift, alt = tea.ModCtrl, tea.ModShift, tea.ModAlt
+	underTheProtocol := []struct {
+		card  string
+		press tea.KeyPressMsg
+	}{
+		{"<C-i>", tea.KeyPressMsg{Code: 'i', Mod: ctrl}},
+		{"<C-/>", tea.KeyPressMsg{Code: '/', Mod: ctrl}},
+		{"<A-j>", tea.KeyPressMsg{Code: 'j', Mod: alt}},
+		{"<A-c>", tea.KeyPressMsg{Code: 'c', Mod: alt}},
+		{"<S-CR>", tea.KeyPressMsg{Code: tea.KeyEnter, Mod: shift}},
+		{"<C-Space>", tea.KeyPressMsg{Code: tea.KeySpace, Mod: ctrl}},
+		{"<C-^>", tea.KeyPressMsg{Code: '6', Mod: ctrl | shift, ShiftedCode: '^'}},
+		{"<C-^>", tea.KeyPressMsg{Code: '6', Mod: ctrl | shift}},
+		{`<C-\>`, tea.KeyPressMsg{Code: '\\', Mod: ctrl}},
+		{"<C-]>", tea.KeyPressMsg{Code: ']', Mod: ctrl}},
+		{"<Esc>", tea.KeyPressMsg{Code: '[', Mod: ctrl}},
+		{"<CR>", tea.KeyPressMsg{Code: 'm', Mod: ctrl}},
+	}
+	for _, tc := range underTheProtocol {
+		answer, typed := typedIn(kittyAnswer, tc.card, tc.press)
+		if !typed {
+			t.Errorf("%s is flipped in a terminal with the kitty keyboard protocol, want it typed", tc.card)
+			continue
+		}
+		if !strings.Contains(answer.View(), "got it") {
+			t.Errorf("%s as the kitty keyboard protocol reports it does not answer its card:\n%s", tc.card, answer.View())
+		}
+	}
+}
+
+func TestCardsWhoseKeysAClassicTerminalMisreportsAreFlippedThere(t *testing.T) {
+	misreported := []struct {
+		card       string
+		arrivingAs tea.KeyPressMsg
+	}{
+		{"<C-i>", tea.KeyPressMsg{Code: tea.KeyTab}},
+		{"<C-/>", tea.KeyPressMsg{Code: '_', Mod: tea.ModCtrl}},
+		{"<S-CR>", tea.KeyPressMsg{Code: tea.KeyEnter}},
+		{"<C-CR>", tea.KeyPressMsg{Code: tea.KeyEnter}},
+		{"<C-@>", tea.KeyPressMsg{Code: tea.KeySpace, Mod: tea.ModCtrl}},
+		{"<C-6>", tea.KeyPressMsg{Code: '^', Mod: tea.ModCtrl}},
+		{"<A-j>", tea.KeyPressMsg{Code: '∆', Text: "∆"}},
+	}
+	for _, tc := range misreported {
+		pressed, typed := typedIn(silence, tc.card, tc.arrivingAs)
+		if typed || strings.Contains(pressed.View(), "you typed") {
+			t.Errorf("%s is typed in a classic terminal, where it arrives as another key, want it flipped:\n%s", tc.card, pressed.View())
+		}
+	}
+}

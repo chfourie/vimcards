@@ -4,25 +4,32 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
 
-func key(s string) tea.KeyMsg {
-	switch s {
-	case "esc":
-		return tea.KeyMsg{Type: tea.KeyEsc}
-	case "enter":
-		return tea.KeyMsg{Type: tea.KeyEnter}
-	case "backspace":
-		return tea.KeyMsg{Type: tea.KeyBackspace}
-	default:
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
-	}
+var specialKeys = map[string]rune{
+	"esc":       tea.KeyEscape,
+	"enter":     tea.KeyEnter,
+	"backspace": tea.KeyBackspace,
+	"tab":       tea.KeyTab,
 }
 
-func sampleRef(parent tea.Model) ReferenceModel {
+// key is the key press a terminal without the kitty keyboard protocol
+// reports for s: a named special key, a ctrl+letter chord, or a printable
+// character.
+func key(s string) tea.KeyPressMsg {
+	if code, ok := specialKeys[s]; ok {
+		return tea.KeyPressMsg{Code: code}
+	}
+	if letter, ok := strings.CutPrefix(s, "ctrl+"); ok {
+		return tea.KeyPressMsg{Code: []rune(letter)[0], Mod: tea.ModCtrl}
+	}
+	return tea.KeyPressMsg{Code: []rune(s)[0], Text: s}
+}
+
+func sampleRef(parent Screen) ReferenceModel {
 	secs := []core.ReferenceCategory{
 		{Category: "windows/panes", Cards: core.Deck{
 			{Mode: core.ModeNormal, Description: "split window horizontally", Keys: "<C-w>s"},
@@ -41,7 +48,7 @@ func sampleRef(parent tea.Model) ReferenceModel {
 	return m
 }
 
-func send(m tea.Model, keys ...string) tea.Model {
+func send(m Screen, keys ...string) Screen {
 	for _, k := range keys {
 		m, _ = m.Update(key(k))
 	}
@@ -126,6 +133,16 @@ func TestSearchJumpsAndCounts(t *testing.T) {
 	view := out.View()
 	if !strings.Contains(view, "vert") {
 		t.Fatalf("view missing matched text")
+	}
+}
+
+func TestSearchQueryTakesSpaces(t *testing.T) {
+	out := send(sampleRef(nil), "/", "a", " ", "l").(ReferenceModel)
+	if out.query != "a l" {
+		t.Fatalf("query=%q, want %q", out.query, "a l")
+	}
+	if matches := out.searchMatchLines(); len(matches) != 1 {
+		t.Fatalf("expected 1 match for 'a l' (delete a line), got %d", len(matches))
 	}
 }
 

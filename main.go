@@ -12,8 +12,6 @@ import (
 	"os"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/chfourie/vimcards/internal/core"
 	"github.com/chfourie/vimcards/internal/deck"
 	"github.com/chfourie/vimcards/internal/progress"
@@ -150,7 +148,7 @@ func main() {
 
 	src := rand.NewPCG(rand.Uint64(), rand.Uint64())
 
-	var model tea.Model
+	var screen tui.Screen
 	if len(flagged) > 0 {
 		scoped, err := core.Scope(d, chosen.Categories)
 		if err != nil {
@@ -162,7 +160,7 @@ func main() {
 			if err != nil {
 				fail(err)
 			}
-			model = review
+			screen = review
 		case core.ActivityReference:
 			// Persist the layout whenever it is toggled inside the Reference,
 			// so it reopens the way it was left.
@@ -170,15 +168,15 @@ func main() {
 				chosen.Layout = layout
 				saveLastUsed(configDir, chosen)
 			}
-			model = tui.NewReference(core.Reference(d, chosen.Categories), chosen.Layout, onLayout)
+			screen = tui.NewReference(core.Reference(d, chosen.Categories), chosen.Layout, onLayout)
 		case core.ActivityEndless:
-			model = tui.NewEndless(core.NewEndlessRun(scoped, src, chosen.FirstSide))
+			screen = tui.NewEndless(core.NewEndlessRun(scoped, src, chosen.FirstSide))
 		default:
-			model = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide))
+			screen = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide))
 		}
 		saveLastUsed(configDir, chosen)
 	} else {
-		model = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Layout,
+		screen = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Layout,
 			lastUsed.Categories,
 			func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string) {
 				updateLastUsed(configDir, func(s *settings.Settings) {
@@ -189,8 +187,7 @@ func main() {
 		}).WithPacks(configDir).WithNotice(loaded.Notice)
 	}
 
-	program := tea.NewProgram(model, tea.WithAltScreen())
-	if _, err := program.Run(); err != nil {
+	if err := tui.Run(screen); err != nil {
 		fail(err)
 	}
 }

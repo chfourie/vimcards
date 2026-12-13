@@ -4,8 +4,8 @@ import (
 	"math/rand/v2"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
@@ -40,7 +40,7 @@ var (
 	firstSideOptions = []core.FirstSide{core.FirstSideDescription, core.FirstSideKeys, core.FirstSideRandom}
 )
 
-// SetupModel is the Bubble Tea model for the setup menu, the menu-first
+// SetupModel is the Screen for the setup menu, the menu-first
 // launch experience: activity, first side, and a category multi-select
 // derived from the deck, pre-filled from the last-used settings so the
 // habitual path is `vimcards` + enter. Like the drill models it is a thin
@@ -164,7 +164,7 @@ func (m SetupModel) WithNotice(notice string) SetupModel {
 // the gauge picks up the Progress that Activity wrote.
 type backToMenuMsg struct{}
 
-func backToMenu(menu tea.Model) (tea.Model, tea.Cmd) {
+func backToMenu(menu Screen) (Screen, tea.Cmd) {
 	return menu, func() tea.Msg { return backToMenuMsg{} }
 }
 
@@ -191,20 +191,18 @@ func (m *SetupModel) stepRation(dir int) {
 	m.reloadProgress()
 }
 
-func (m SetupModel) Init() tea.Cmd { return nil }
-
-func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m SetupModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case backToMenuMsg:
 		m.reloadProgress()
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if m.showHelp {
 			switch msg.String() {
 			case "ctrl+c":
 				return m, tea.Quit
-			case "?", "esc", "q", " ", "enter":
+			case "?", "esc", "q", "space", "enter":
 				m.showHelp = false
 			}
 			return m, nil
@@ -234,7 +232,7 @@ func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.horizontal(-1)
 		case "l", "right":
 			m.horizontal(+1)
-		case " ":
+		case "space":
 			m.toggle()
 		case "a":
 			m.toggleAll()
@@ -314,7 +312,7 @@ func (m *SetupModel) toggleAll() {
 // startDrill confirms the menu: it reports the chosen settings through
 // onStart and swaps in the drill model for the selected activity, scoped per
 // the category selection.
-func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
+func (m SetupModel) startDrill() (Screen, tea.Cmd) {
 	if m.activity.UsesProgress() {
 		return m.startDailyReview()
 	}
@@ -365,7 +363,7 @@ func (m SetupModel) startDrill() (tea.Model, tea.Cmd) {
 // description side first, so the category selection and First side are not
 // consulted; they are still reported through onStart so they survive as the
 // drills' last-used settings.
-func (m SetupModel) startDailyReview() (tea.Model, tea.Cmd) {
+func (m SetupModel) startDailyReview() (Screen, tea.Cmd) {
 	if m.dailyIO.LoadProgress == nil {
 		m.notice = "the Daily Review is not available here"
 		return m, nil
@@ -386,7 +384,7 @@ func (m SetupModel) startDailyReview() (tea.Model, tea.Cmd) {
 
 // openPacks swaps in the Packs screen, which hands back a menu over the
 // reloaded Deck when the user leaves it.
-func (m SetupModel) openPacks() (tea.Model, tea.Cmd) {
+func (m SetupModel) openPacks() (Screen, tea.Cmd) {
 	if m.configDir == "" {
 		m.notice = "the Packs screen is not available here"
 		return m, nil

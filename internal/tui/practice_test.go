@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
@@ -21,7 +21,7 @@ func practiceDeck() core.Deck {
 
 // todaysKeysScreen is a Daily Review on its Today's keys screen after meeting
 // a Ration of 3 New cards, counting how often it saves Progress.
-func todaysKeysScreen(t *testing.T, parent tea.Model) (DailyReviewModel, *int) {
+func todaysKeysScreen(t *testing.T, parent Screen) (DailyReviewModel, *int) {
 	t.Helper()
 	review := core.NewDailyReview(practiceDeck(), core.Progress{}, core.NewDate(2026, 3, 1), 3, rand.NewPCG(1, 2))
 	saves := 0
@@ -51,7 +51,7 @@ func TestPractisingTodaysKeysReturnsToTodaysKeysAndSavesNothing(t *testing.T) {
 		t.Fatalf("esc from practice did not return to Today's keys")
 	}
 
-	var after tea.Model = send(back, practiseTodaysKeysKey)
+	var after Screen = send(back, practiseTodaysKeysKey)
 	for range 3 {
 		after = send(after, " ", "n", " ", "y")
 	}

@@ -3,8 +3,8 @@ package tui
 import (
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
@@ -26,7 +26,7 @@ var (
 	promptStyle = lipgloss.NewStyle().Foreground(text)
 )
 
-// ReferenceModel is the Bubble Tea model for the Reference. It holds the
+// ReferenceModel is the Screen for the Reference. It holds the
 // scoped, category-grouped cards built by core and renders them in one of two
 // Layouts, toggled in place with tab: flat (one scrolling column of category
 // sections) or two-pane (a category sidebar beside the selected category's
@@ -45,8 +45,8 @@ type ReferenceModel struct {
 	selCat     int // two-pane: selected sidebar category
 	paneOffset int // two-pane: right-pane scroll, independent of selection
 
-	pendingG bool      // a leading g is armed, waiting for the second g of gg
-	parent   tea.Model // the menu to return to on esc; nil when launched directly
+	pendingG bool   // a leading g is armed, waiting for the second g of gg
+	parent   Screen // the menu to return to on esc; nil when launched directly
 
 	// Flat-layout incremental search (vim-style /): while searching the query
 	// is being typed and the view jumps to matches as it grows; once accepted
@@ -71,18 +71,16 @@ func NewReference(sections []core.ReferenceCategory, layout core.Layout, onLayou
 	return ReferenceModel{sections: sections, layout: layout, onLayout: onLayout}
 }
 
-func (m ReferenceModel) Init() tea.Cmd { return nil }
-
-func (m ReferenceModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m ReferenceModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if m.showHelp {
 			switch msg.String() {
 			case "ctrl+c":
 				return m, tea.Quit
-			case "?", "esc", "q", " ", "enter":
+			case "?", "esc", "q", "space", "enter":
 				m.showHelp = false
 			}
 			return m, nil
@@ -94,7 +92,7 @@ func (m ReferenceModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if key == "ctrl+c" {
 				return m, tea.Quit
 			}
-			m.updateSearch(key)
+			m.updateSearch(msg)
 			return m, nil
 		}
 		jumpTop := pressedGG(&m.pendingG, key)
@@ -209,8 +207,8 @@ func (m *ReferenceModel) jumpTop() {
 // (restoring the pre-search scroll), enter accepts (keeping the query and its
 // highlight), backspace edits, and any single printable rune extends the query
 // — each edit re-runs the incremental search.
-func (m *ReferenceModel) updateSearch(key string) {
-	switch key {
+func (m *ReferenceModel) updateSearch(msg tea.KeyPressMsg) {
+	switch msg.String() {
 	case "esc":
 		m.cancelSearch()
 	case "enter":
@@ -221,8 +219,8 @@ func (m *ReferenceModel) updateSearch(key string) {
 			m.refreshSearch()
 		}
 	default:
-		if r := []rune(key); len(r) == 1 {
-			m.query += key
+		if r := []rune(msg.Text); len(r) == 1 {
+			m.query += msg.Text
 			m.refreshSearch()
 		}
 	}

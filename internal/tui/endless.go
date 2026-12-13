@@ -1,19 +1,19 @@
 package tui
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
 
-// EndlessModel is the Bubble Tea model for an Endless Mode drill: it deals a
+// EndlessModel is the Screen for an Endless Mode drill: it deals a
 // random card forever with no grading and no progress, per the run beneath
 // it. Like Model, it is a thin view over the core drill-session API (per
 // ADR-0001).
 type EndlessModel struct {
 	run           *core.EndlessRun
-	parent        tea.Model // the menu to return to on esc; nil when launched directly
+	parent        Screen // the menu to return to on esc; nil when launched directly
 	showHelp      bool
 	width, height int
 }
@@ -23,18 +23,16 @@ func NewEndless(run *core.EndlessRun) EndlessModel {
 	return EndlessModel{run: run}
 }
 
-func (m EndlessModel) Init() tea.Cmd { return nil }
-
-func (m EndlessModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if m.showHelp {
 			switch msg.String() {
 			case "ctrl+c":
 				return m, tea.Quit
-			case "?", "esc", "q", " ", "enter":
+			case "?", "esc", "q", "space", "enter":
 				m.showHelp = false
 			}
 			return m, nil
@@ -49,7 +47,7 @@ func (m EndlessModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "?":
 			m.showHelp = true
-		case " ", "enter":
+		case "space", "enter":
 			if m.run.Flipped() {
 				m.run.Advance()
 			} else {

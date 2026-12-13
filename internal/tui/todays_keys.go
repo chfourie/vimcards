@@ -1,8 +1,8 @@
 package tui
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
@@ -21,7 +21,7 @@ var todaysKeysScrollBindings = []binding{
 // updateTodaysKeys handles the keys of the screen a finished Daily Review
 // ends on: scrolling the list, practising Today's keys, pulling the next
 // Ration, help and leaving.
-func (m DailyReviewModel) updateTodaysKeys(key string) (tea.Model, tea.Cmd) {
+func (m DailyReviewModel) updateTodaysKeys(key string) (Screen, tea.Cmd) {
 	jumpTop := pressedGG(&m.pendingG, key)
 	total := len(m.todaysKeysLines())
 	switch key {

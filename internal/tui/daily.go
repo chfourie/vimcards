@@ -3,8 +3,8 @@ package tui
 import (
 	"math/rand/v2"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
@@ -18,14 +18,14 @@ type DailyReviewIO struct {
 	SaveProgress func(core.Progress) error
 }
 
-// DailyReviewModel is the Bubble Tea model for a Daily Review: the Deck Run
+// DailyReviewModel is the Screen for a Daily Review: the Deck Run
 // screen's controls over a core.DailyReview, writing Progress after every
 // grade so quitting mid-review loses nothing.
 type DailyReviewModel struct {
 	review        *core.DailyReview
 	save          func(core.Progress) error
 	saveErr       error
-	parent        tea.Model // the menu to return to on esc; nil when launched directly
+	parent        Screen // the menu to return to on esc; nil when launched directly
 	showHelp      bool
 	keysOffset    int
 	pendingG      bool
@@ -48,18 +48,16 @@ func StartDailyReview(deck core.Deck, dailyIO DailyReviewIO, ration int, src ran
 	return NewDailyReview(review, dailyIO.SaveProgress), nil
 }
 
-func (m DailyReviewModel) Init() tea.Cmd { return nil }
-
-func (m DailyReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m DailyReviewModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if m.showHelp {
 			switch msg.String() {
 			case "ctrl+c":
 				return m, tea.Quit
-			case "?", "esc", "q", " ", "enter":
+			case "?", "esc", "q", "space", "enter":
 				m.showHelp = false
 			}
 			return m, nil
@@ -74,7 +72,7 @@ func (m DailyReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.leave()
 		case "?":
 			m.showHelp = true
-		case " ", "enter":
+		case "space", "enter":
 			m.review.Flip()
 		case "y":
 			m.grade(true)
@@ -92,7 +90,7 @@ func (m *DailyReviewModel) grade(gotIt bool) {
 	m.saveErr = m.save(m.review.Progress())
 }
 
-func (m DailyReviewModel) leave() (tea.Model, tea.Cmd) {
+func (m DailyReviewModel) leave() (Screen, tea.Cmd) {
 	if m.parent != nil {
 		return backToMenu(m.parent)
 	}

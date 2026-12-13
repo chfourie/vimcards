@@ -7,22 +7,37 @@ import (
 	"strconv"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
 )
 
-const cardWidth = 56
+const (
+	cardWidth       = 56
+	cardBorderWidth = 2
+)
+
+// adaptiveColor is a colour that follows the terminal's background.
+type adaptiveColor struct{ Light, Dark string }
+
+var darkBackground = true
+
+func (c adaptiveColor) RGBA() (r, g, b, a uint32) {
+	if darkBackground {
+		return lipgloss.Color(c.Dark).RGBA()
+	}
+	return lipgloss.Color(c.Light).RGBA()
+}
 
 var (
-	accent  = lipgloss.AdaptiveColor{Light: "#7C3AED", Dark: "#B794F6"}
-	subtle  = lipgloss.AdaptiveColor{Light: "#9A9A9A", Dark: "#5C5F77"}
-	faint   = lipgloss.AdaptiveColor{Light: "#B8B8B8", Dark: "#45475A"}
-	text    = lipgloss.AdaptiveColor{Light: "#2E2E2E", Dark: "#E6E6F0"}
-	keysCol = lipgloss.AdaptiveColor{Light: "#0F766E", Dark: "#94E2D5"}
-	goodCol = lipgloss.AdaptiveColor{Light: "#16A34A", Dark: "#A6E3A1"}
-	warnCol = lipgloss.AdaptiveColor{Light: "#CA8A04", Dark: "#F9E2AF"}
+	accent  = adaptiveColor{Light: "#7C3AED", Dark: "#B794F6"}
+	subtle  = adaptiveColor{Light: "#9A9A9A", Dark: "#5C5F77"}
+	faint   = adaptiveColor{Light: "#B8B8B8", Dark: "#45475A"}
+	text    = adaptiveColor{Light: "#2E2E2E", Dark: "#E6E6F0"}
+	keysCol = adaptiveColor{Light: "#0F766E", Dark: "#94E2D5"}
+	goodCol = adaptiveColor{Light: "#16A34A", Dark: "#A6E3A1"}
+	warnCol = adaptiveColor{Light: "#CA8A04", Dark: "#F9E2AF"}
 
 	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(accent)
 	dimStyle   = lipgloss.NewStyle().Foreground(subtle)
@@ -32,7 +47,7 @@ var (
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(faint).
 			Padding(1, 3).
-			Width(cardWidth).
+			Width(cardWidth + cardBorderWidth).
 			Align(lipgloss.Center)
 
 	descStyle = lipgloss.NewStyle().Foreground(text)
@@ -42,7 +57,7 @@ var (
 	keyHintStyle = lipgloss.NewStyle().Foreground(text)
 )
 
-var modeColors = map[core.Mode]lipgloss.AdaptiveColor{
+var modeColors = map[core.Mode]adaptiveColor{
 	core.ModeNormal:          {Light: "#2563EB", Dark: "#89B4FA"},
 	core.ModeInsert:          {Light: "#16A34A", Dark: "#A6E3A1"},
 	core.ModeVisual:          {Light: "#9333EA", Dark: "#CBA6F7"},
@@ -56,12 +71,12 @@ var modeColors = map[core.Mode]lipgloss.AdaptiveColor{
 	core.ModePicker:          {Light: "#DB2777", Dark: "#F5C2E7"},
 }
 
-// Model is the Bubble Tea model for a Deck Run, and for a practice round on
+// Model is the Screen for a Deck Run, and for a practice round on
 // Today's keys, which is a Deck Run under another name.
 type Model struct {
 	run           *core.DeckRun
 	name          string
-	parent        tea.Model // the screen to return to on esc; nil when launched directly
+	parent        Screen // the screen to return to on esc; nil when launched directly
 	parentName    string
 	showHelp      bool
 	width, height int
@@ -92,18 +107,16 @@ func (m Model) backTo() string {
 	return m.parentName
 }
 
-func (m Model) Init() tea.Cmd { return nil }
-
-func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m Model) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if m.showHelp {
 			switch msg.String() {
 			case "ctrl+c":
 				return m, tea.Quit
-			case "?", "esc", "q", " ", "enter":
+			case "?", "esc", "q", "space", "enter":
 				m.showHelp = false
 			}
 			return m, nil
@@ -115,7 +128,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.leave()
 		case "?":
 			m.showHelp = true
-		case " ", "enter":
+		case "space", "enter":
 			switch {
 			case m.run.Done():
 				return m.leave()
@@ -133,7 +146,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // leave backs out of the run: to the screen it was started from, resized to
 // the current window, otherwise quitting the program.
-func (m Model) leave() (tea.Model, tea.Cmd) {
+func (m Model) leave() (Screen, tea.Cmd) {
 	if m.parent == nil {
 		return m, tea.Quit
 	}

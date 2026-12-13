@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/chfourie/vimcards/internal/core"
 	"github.com/chfourie/vimcards/internal/deck"
@@ -25,7 +25,7 @@ var packsBindings = []binding{
 }
 
 var (
-	errorStyle  = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#DC2626", Dark: "#F38BA8"})
+	errorStyle  = lipgloss.NewStyle().Foreground(adaptiveColor{Light: "#DC2626", Dark: "#F38BA8"})
 	stateStyles = map[deck.PackState]lipgloss.Style{
 		deck.PackEnabled:   lipgloss.NewStyle().Foreground(goodCol),
 		deck.PackDisabled:  lipgloss.NewStyle().Foreground(subtle),
@@ -66,8 +66,6 @@ func NewPacks(configDir string, parent SetupModel) PacksModel {
 	return m
 }
 
-func (m PacksModel) Init() tea.Cmd { return nil }
-
 // reload re-reads the Packs from disk. A load error is kept for display and
 // the last good Deck stays in use.
 func (m *PacksModel) reload() {
@@ -99,7 +97,7 @@ func editable(p deck.PackInfo) bool {
 	return p.Name != "" && p.State != deck.PackAvailable
 }
 
-func (m PacksModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m PacksModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -109,13 +107,13 @@ func (m PacksModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.notice = "the editor failed: " + msg.err.Error()
 		}
 		m.reload()
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
 		if m.showHelp {
 			switch msg.String() {
-			case "?", "esc", "q", " ", "enter":
+			case "?", "esc", "q", "space", "enter":
 				m.showHelp = false
 			}
 			return m, nil
@@ -140,7 +138,7 @@ func (m PacksModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case "G":
 			m.cursor = max(0, len(m.packs)-1)
-		case " ":
+		case "space":
 			m.toggle()
 		case "R":
 			if resettable(m.selected()) {
@@ -156,7 +154,7 @@ func (m PacksModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m PacksModel) answerReset(key string) (tea.Model, tea.Cmd) {
+func (m PacksModel) answerReset(key string) (Screen, tea.Cmd) {
 	switch key {
 	case "y":
 		m.confirmingReset = false
@@ -193,7 +191,7 @@ func (m *PacksModel) toggle() {
 
 // leave returns to the menu with the last good Deck, so its categories,
 // counts and gauge reflect what changed here.
-func (m PacksModel) leave() (tea.Model, tea.Cmd) {
+func (m PacksModel) leave() (Screen, tea.Cmd) {
 	parent := m.parent.withDeck(m.deck)
 	parent.width, parent.height = m.width, m.height
 	return backToMenu(parent)

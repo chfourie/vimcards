@@ -108,22 +108,22 @@ func (m PacksModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		}
 		m.reload()
 	case tea.KeyPressMsg:
-		if msg.String() == "ctrl+c" {
+		if controlKey(msg) == "ctrl+c" {
 			return m, tea.Quit
 		}
 		if m.showHelp {
-			switch msg.String() {
+			switch controlKey(msg) {
 			case "?", "esc", "q", "space", "enter":
 				m.showHelp = false
 			}
 			return m, nil
 		}
 		if m.confirmingReset {
-			return m.answerReset(msg.String())
+			return m.answerReset(controlKey(msg))
 		}
 		m.notice = ""
-		jumpTop := pressedGG(&m.pendingG, msg.String())
-		switch msg.String() {
+		jumpTop := pressedGG(&m.pendingG, controlKey(msg))
+		switch controlKey(msg) {
 		case "q", "esc":
 			return m.leave()
 		case "?":

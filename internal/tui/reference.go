@@ -77,7 +77,7 @@ func (m ReferenceModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 	case tea.KeyPressMsg:
 		if m.showHelp {
-			switch msg.String() {
+			switch controlKey(msg) {
 			case "ctrl+c":
 				return m, tea.Quit
 			case "?", "esc", "q", "space", "enter":
@@ -85,7 +85,7 @@ func (m ReferenceModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			}
 			return m, nil
 		}
-		key := msg.String()
+		key := controlKey(msg)
 		// While typing a search query, keys feed the query rather than the
 		// navigation bindings.
 		if m.searching {
@@ -208,7 +208,7 @@ func (m *ReferenceModel) jumpTop() {
 // highlight), backspace edits, and any single printable rune extends the query
 // — each edit re-runs the incremental search.
 func (m *ReferenceModel) updateSearch(msg tea.KeyPressMsg) {
-	switch msg.String() {
+	switch controlKey(msg) {
 	case "esc":
 		m.cancelSearch()
 	case "enter":

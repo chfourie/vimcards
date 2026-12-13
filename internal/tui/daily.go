@@ -54,7 +54,7 @@ func (m DailyReviewModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 	case tea.KeyPressMsg:
 		if m.showHelp {
-			switch msg.String() {
+			switch controlKey(msg) {
 			case "ctrl+c":
 				return m, tea.Quit
 			case "?", "esc", "q", "space", "enter":
@@ -63,9 +63,9 @@ func (m DailyReviewModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			return m, nil
 		}
 		if m.review.Done() {
-			return m.updateTodaysKeys(msg.String())
+			return m.updateTodaysKeys(controlKey(msg))
 		}
-		switch msg.String() {
+		switch controlKey(msg) {
 		case "q", "ctrl+c":
 			return m, tea.Quit
 		case "esc":

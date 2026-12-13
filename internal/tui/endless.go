@@ -29,7 +29,7 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 	case tea.KeyPressMsg:
 		if m.showHelp {
-			switch msg.String() {
+			switch controlKey(msg) {
 			case "ctrl+c":
 				return m, tea.Quit
 			case "?", "esc", "q", "space", "enter":
@@ -37,7 +37,7 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			}
 			return m, nil
 		}
-		switch msg.String() {
+		switch controlKey(msg) {
 		case "q", "ctrl+c":
 			return m, tea.Quit
 		case "esc":

@@ -1,0 +1,207 @@
+package tui
+
+import (
+	"math/rand/v2"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/chfourie/vimcards/internal/core"
+)
+
+func sampleMenu(activity core.Activity) SetupModel {
+	d := core.Deck{
+		{Mode: core.ModeNormal, Description: "next word", Keys: "w", Categories: []string{"motions"}},
+		{Mode: core.ModeNormal, Description: "delete a line", Keys: "dd", Categories: []string{"editing"}},
+	}
+	return NewSetup(d, rand.NewPCG(1, 2), activity, core.FirstSideDescription, core.LayoutFlat, nil, nil)
+}
+
+// dailyReviewCard is a Daily Review showing the first card of a pulled
+// Ration.
+func dailyReviewCard(parent Screen) DailyReviewModel {
+	review := core.NewDailyReview(practiceDeck(), core.Progress{}, core.NewDate(2026, 3, 1), 3, rand.NewPCG(1, 2))
+	m := NewDailyReview(review, func(core.Progress) error { return nil })
+	m.parent = parent
+	return send(m, pullNextRationKey).(DailyReviewModel)
+}
+
+// outcome is where one key press left the TUI.
+type outcome struct {
+	screen Screen
+	cmd    tea.Cmd
+}
+
+func press(screen Screen, k string) outcome {
+	next, cmd := screen.Update(key(k))
+	return outcome{next, cmd}
+}
+
+func (o outcome) quits() bool { return o.cmd != nil && o.cmd() == tea.Quit() }
+
+func (o outcome) showsMenu() bool {
+	_, ok := o.screen.(SetupModel)
+	return ok
+}
+
+func (o outcome) showsHelp() bool {
+	switch m := o.screen.(type) {
+	case SetupModel:
+		return m.showHelp
+	case Model:
+		return m.showHelp
+	case EndlessModel:
+		return m.showHelp
+	case DailyReviewModel:
+		return m.showHelp
+	case ReferenceModel:
+		return m.showHelp
+	case PacksModel:
+		return m.showHelp
+	}
+	return false
+}
+
+func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
+	menu := func(activity core.Activity) Screen { return sampleMenu(activity) }
+	todaysKeys := func(parent Screen) Screen {
+		m, _ := todaysKeysScreen(t, parent)
+		return m
+	}
+	packs := func() Screen {
+		m, _ := samplePacks(t)
+		return m
+	}
+	directRun := New(core.NewDeckRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideDescription))
+	directEndless := NewEndless(core.NewEndlessRun(practiceDeck(), rand.NewPCG(1, 2), core.FirstSideDescription))
+	helpCloses := func(o outcome) bool { return !o.showsHelp() }
+
+	cases := []struct {
+		name   string
+		screen Screen
+		does   string
+		want   func(outcome) bool
+	}{
+		{"the menu", menu(core.ActivityDeckRun), "quits", outcome.quits},
+		{"the menu's help", send(menu(core.ActivityDeckRun), "?"), "closes help", helpCloses},
+		{"a Deck Run from the menu", send(menu(core.ActivityDeckRun), "enter"), "returns to the menu", outcome.showsMenu},
+		{"a Deck Run launched directly", directRun, "quits", outcome.quits},
+		{"a Deck Run's help", send(directRun, "?"), "closes help", helpCloses},
+		{"Endless Mode from the menu", send(menu(core.ActivityEndless), "enter"), "returns to the menu", outcome.showsMenu},
+		{"Endless Mode launched directly", directEndless, "quits", outcome.quits},
+		{"Endless Mode's help", send(directEndless, "?"), "closes help", helpCloses},
+		{"a Daily Review from the menu", dailyReviewCard(menu(core.ActivityDailyReview)), "returns to the menu", outcome.showsMenu},
+		{"a Daily Review launched directly", dailyReviewCard(nil), "quits", outcome.quits},
+		{"a Daily Review's help", send(dailyReviewCard(nil), "?"), "closes help", helpCloses},
+		{"Today's keys from the menu", todaysKeys(menu(core.ActivityDailyReview)), "returns to the menu", outcome.showsMenu},
+		{"Today's keys launched directly", todaysKeys(nil), "quits", outcome.quits},
+		{"Today's keys' help", send(todaysKeys(nil), "?"), "closes help", helpCloses},
+		{"a practice round", send(todaysKeys(nil), practiseTodaysKeysKey), "returns to Today's keys", func(o outcome) bool {
+			m, ok := o.screen.(DailyReviewModel)
+			return ok && m.review.Done()
+		}},
+		{"the Reference from the menu", sampleRef(menu(core.ActivityReference)), "returns to the menu", outcome.showsMenu},
+		{"the Reference launched directly", sampleRef(nil), "quits", outcome.quits},
+		{"the Reference's help", send(sampleRef(nil), "?"), "closes help", helpCloses},
+		{"a Reference search", send(sampleRef(nil), "/", "d"), "cancels the search", func(o outcome) bool {
+			m, ok := o.screen.(ReferenceModel)
+			return ok && !m.searching && m.query == "" && !o.quits()
+		}},
+		{"the Packs screen", packs(), "returns to the menu", outcome.showsMenu},
+		{"the Packs screen's help", send(packs(), "?"), "closes help", helpCloses},
+		{"a Pack reset confirmation", send(packs(), "R"), "dismisses the confirmation", func(o outcome) bool {
+			m, ok := o.screen.(PacksModel)
+			return ok && !m.confirmingReset
+		}},
+	}
+	for _, tc := range cases {
+		for _, k := range []string{"esc", "ctrl+["} {
+			if !tc.want(press(tc.screen, k)) {
+				t.Errorf("%s on %s: want it %s", k, tc.name, tc.does)
+			}
+		}
+	}
+}
+
+func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
+	menu := func(activity core.Activity) Screen { return sampleMenu(activity) }
+	deckRun := func() Screen { return send(menu(core.ActivityDeckRun), "enter") }
+	endless := func() Screen { return send(menu(core.ActivityEndless), "enter") }
+	helpCloses := func(o outcome) bool { return !o.showsHelp() }
+
+	cases := []struct {
+		name   string
+		screen func() Screen
+		does   string
+		want   func(outcome) bool
+	}{
+		{"the menu", func() Screen { return menu(core.ActivityDeckRun) }, "starts the Deck Run", func(o outcome) bool {
+			_, ok := o.screen.(Model)
+			return ok
+		}},
+		{"the menu's help", func() Screen { return send(menu(core.ActivityDeckRun), "?") }, "closes help", helpCloses},
+		{"a Deck Run", deckRun, "flips the card", func(o outcome) bool {
+			return o.screen.(Model).run.Flipped()
+		}},
+		{"a finished Deck Run", func() Screen { return send(deckRun(), " ", "y", " ", "y") }, "returns to the menu", outcome.showsMenu},
+		{"a Deck Run's help", func() Screen { return send(deckRun(), "?") }, "closes help", helpCloses},
+		{"Endless Mode", endless, "flips the card", func(o outcome) bool {
+			return o.screen.(EndlessModel).run.Flipped()
+		}},
+		{"a flipped Endless Mode card", func() Screen { return send(endless(), " ") }, "deals the next card", func(o outcome) bool {
+			return !o.screen.(EndlessModel).run.Flipped()
+		}},
+		{"Endless Mode's help", func() Screen { return send(endless(), "?") }, "closes help", helpCloses},
+		{"a Daily Review", func() Screen { return dailyReviewCard(nil) }, "flips the card", func(o outcome) bool {
+			return o.screen.(DailyReviewModel).review.Flipped()
+		}},
+		{"a Daily Review's help", func() Screen { return send(dailyReviewCard(nil), "?") }, "closes help", helpCloses},
+		{"Today's keys from the menu", func() Screen {
+			m, _ := todaysKeysScreen(t, menu(core.ActivityDailyReview))
+			return m
+		}, "returns to the menu", outcome.showsMenu},
+		{"a Reference search", func() Screen { return send(sampleRef(nil), "/", "d") }, "accepts the search", func(o outcome) bool {
+			m := o.screen.(ReferenceModel)
+			return !m.searching && m.query == "d"
+		}},
+		{"the Reference's help", func() Screen { return send(sampleRef(nil), "?") }, "closes help", helpCloses},
+		{"the Packs screen's help", func() Screen {
+			m, _ := samplePacks(t)
+			return send(m, "?")
+		}, "closes help", helpCloses},
+	}
+	for _, tc := range cases {
+		for _, k := range []string{"enter", "ctrl+m"} {
+			if !tc.want(press(tc.screen(), k)) {
+				t.Errorf("%s on %s: want it %s", k, tc.name, tc.does)
+			}
+		}
+	}
+}
+
+func TestCtrlCQuitsFromEveryScreen(t *testing.T) {
+	menu := sampleMenu(core.ActivityDeckRun)
+	todaysKeys, _ := todaysKeysScreen(t, menu)
+	packs, _ := samplePacks(t)
+
+	screens := map[string]Screen{
+		"the menu":                  menu,
+		"a Deck Run":                send(menu, "enter"),
+		"Endless Mode":              send(sampleMenu(core.ActivityEndless), "enter"),
+		"a Daily Review":            dailyReviewCard(menu),
+		"Today's keys":              todaysKeys,
+		"a practice round":          send(todaysKeys, practiseTodaysKeysKey),
+		"the Reference":             sampleRef(menu),
+		"the Packs screen":          packs,
+		"a Reference search":        send(sampleRef(menu), "/", "d"),
+		"a Pack reset confirmation": send(packs, "R"),
+	}
+	for name, screen := range screens {
+		if !press(screen, "ctrl+c").quits() {
+			t.Errorf("ctrl+c on %s: want it to quit", name)
+		}
+		if !press(send(screen, "?"), "ctrl+c").quits() {
+			t.Errorf("ctrl+c on %s after ?: want it to quit", name)
+		}
+	}
+}

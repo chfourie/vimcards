@@ -16,9 +16,10 @@ var specialKeys = map[string]rune{
 	"tab":       tea.KeyTab,
 }
 
-// key is the key press a terminal without the kitty keyboard protocol
-// reports for s: a named special key, a ctrl+letter chord, or a printable
-// character.
+// key is the key press Bubble Tea reports for s: a named special key, a ctrl
+// chord, or a printable character. A ctrl chord that shares a byte with a
+// special key in a classic terminal, such as ctrl+[ with esc, arrives as the
+// chord only under the kitty keyboard protocol.
 func key(s string) tea.KeyPressMsg {
 	if code, ok := specialKeys[s]; ok {
 		return tea.KeyPressMsg{Code: code}

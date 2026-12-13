@@ -168,6 +168,7 @@ func TestSavingAfterAReviewKeepsProgressForCardsNotInTheCurrentDeck(t *testing.T
 		t.Fatalf("Load returned error: %v", err)
 	}
 	review := core.NewDailyReview(deck, loaded, today, 15, rand.NewPCG(1, 2))
+	review.PullNextRation()
 	review.Flip()
 	review.Grade(true)
 	if err := Save(dir, review.Progress()); err != nil {

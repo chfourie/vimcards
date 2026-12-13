@@ -55,13 +55,38 @@ func review(t *testing.T, r *DailyReview, missFirst ...string) []answer {
 	return dealt
 }
 
-// reviewOn runs one day's whole Daily Review over deck and returns what was
-// dealt plus the Progress to carry into the next day.
+// reviewOn runs one day's whole Daily Review over deck without pulling any
+// New cards and returns what was dealt plus the Progress to carry into the
+// next day.
 func reviewOn(t *testing.T, deck Deck, progress Progress, today Date, missFirst ...string) ([]answer, Progress) {
 	t.Helper()
 	r := NewDailyReview(deck, progress, today, testRation, rand.NewPCG(1, 2))
 	dealt := review(t, r, missFirst...)
 	return dealt, r.Progress()
+}
+
+// meetNewCardsOn runs one day's whole Daily Review over deck, then pulls the
+// next Ration once and reviews it, returning everything dealt plus the
+// Progress to carry into the next day.
+func meetNewCardsOn(t *testing.T, deck Deck, progress Progress, today Date, missFirst ...string) ([]answer, Progress) {
+	t.Helper()
+	r := NewDailyReview(deck, progress, today, testRation, rand.NewPCG(1, 2))
+	dealt := review(t, r, missFirst...)
+	r.PullNextRation()
+	dealt = append(dealt, review(t, r, missFirst...)...)
+	return dealt, r.Progress()
+}
+
+// pulledReview starts a Daily Review with nothing Due and pulls the first
+// Ration, as a frontend does from Today's keys.
+func pulledReview(t *testing.T, deck Deck) *DailyReview {
+	t.Helper()
+	r := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	if !r.Done() {
+		t.Fatalf("a first Daily Review dealt %d cards before any pull, want none", r.Remaining())
+	}
+	r.PullNextRation()
+	return r
 }
 
 func keysOf(dealt []answer) []string {
@@ -72,13 +97,33 @@ func keysOf(dealt []answer) []string {
 	return keys
 }
 
-func TestDailyReviewIntroducesTheRationOfNewCardsInDeckOrder(t *testing.T) {
+func TestADailyReviewNeverIntroducesNewCardsByItself(t *testing.T) {
 	deck := testDeck(40)
 
-	dealt, _ := reviewOn(t, deck, Progress{}, day1)
+	first := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	if !first.Done() {
+		t.Errorf("the very first Daily Review dealt %d cards, want none until a pull", first.Remaining())
+	}
+
+	_, progress := meetNewCardsOn(t, deck, Progress{}, day1)
+	dealt, _ := reviewOn(t, deck, progress, march(3))
+	for _, a := range dealt {
+		if a.isNew {
+			t.Errorf("a later day's review dealt New card %q without a pull", a.keys)
+		}
+	}
+	if len(dealt) != testRation {
+		t.Errorf("on the day the first Ration is Due dealt %d cards, want just those %d", len(dealt), testRation)
+	}
+}
+
+func TestPullingTheNextRationIntroducesTheRationOfNewCardsInDeckOrder(t *testing.T) {
+	deck := testDeck(40)
+
+	dealt, _ := meetNewCardsOn(t, deck, Progress{}, day1)
 
 	if len(dealt) != testRation {
-		t.Fatalf("dealt %d cards on the first day, want the Ration of %d", len(dealt), testRation)
+		t.Fatalf("dealt %d cards on the first pull, want the Ration of %d", len(dealt), testRation)
 	}
 	for i, a := range dealt {
 		if want := deck[i].Keys; a.keys != want {
@@ -103,13 +148,13 @@ func assertProgress(t *testing.T, progress Progress, keys string, want CardProgr
 }
 
 func TestNewCardGotOnFirstSightStartsInBoxTwoDueInTwoDays(t *testing.T) {
-	_, progress := reviewOn(t, testDeck(3), Progress{}, day1)
+	_, progress := meetNewCardsOn(t, testDeck(3), Progress{}, day1)
 
 	assertProgress(t, progress, "k0", CardProgress{Box: 2, Due: march(3), Introduced: march(1)})
 }
 
 func TestNewCardMissedStartsInBoxOneDueTomorrow(t *testing.T) {
-	_, progress := reviewOn(t, testDeck(3), Progress{}, day1, "k1")
+	_, progress := meetNewCardsOn(t, testDeck(3), Progress{}, day1, "k1")
 
 	assertProgress(t, progress, "k1", CardProgress{Box: 1, Due: march(2), Introduced: march(1)})
 	assertProgress(t, progress, "k0", CardProgress{Box: 2, Due: march(3), Introduced: march(1)})
@@ -117,7 +162,7 @@ func TestNewCardMissedStartsInBoxOneDueTomorrow(t *testing.T) {
 
 func TestCardGotEveryTimeItIsDueClimbsTheBoxesWithDoublingWaits(t *testing.T) {
 	deck := testDeck(1)
-	_, progress := reviewOn(t, deck, Progress{}, march(1))
+	_, progress := meetNewCardsOn(t, deck, Progress{}, march(1))
 
 	days := []struct {
 		today   Date
@@ -151,7 +196,7 @@ func TestReviewedCardMissedReturnsToBoxOneDueTomorrow(t *testing.T) {
 }
 
 func TestMissedCardsAreRequeuedUntilEachHasBeenGotOnce(t *testing.T) {
-	r := NewDailyReview(testDeck(3), Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	r := pulledReview(t, testDeck(3))
 	if got := r.Remaining(); got != 3 {
 		t.Fatalf("Remaining() at the start = %d, want 3", got)
 	}
@@ -186,15 +231,21 @@ func TestOnlyTheFirstAnswerOfTheDayChangesProgress(t *testing.T) {
 
 	r.Flip()
 	r.Grade(false) // k0, Due: first answer of the day is a miss
-	r.Flip()
-	r.Grade(false) // k1, New: first answer of the day is a miss
-	afterFirstAnswers := r.Progress()
+	afterDueAnswer := r.Progress()
 	r.Flip()
 	r.Grade(false) // k0 again: re-queued answers no longer count
-	review(t, r)   // both got on their re-queue
+	review(t, r)   // got on its second re-queue
+	if got := r.Progress(); !maps.Equal(got, afterDueAnswer) {
+		t.Errorf("Progress after re-queued answers = %+v, want it unchanged from %+v", got, afterDueAnswer)
+	}
 
-	if got := r.Progress(); !maps.Equal(got, afterFirstAnswers) {
-		t.Errorf("Progress after re-queued answers = %+v, want it unchanged from %+v", got, afterFirstAnswers)
+	r.PullNextRation()
+	r.Flip()
+	r.Grade(false) // k1, New: first answer of the day is a miss
+	afterNewAnswer := r.Progress()
+	review(t, r) // got on its re-queue
+	if got := r.Progress(); !maps.Equal(got, afterNewAnswer) {
+		t.Errorf("Progress after a re-queued New card = %+v, want it unchanged from %+v", got, afterNewAnswer)
 	}
 	assertProgress(t, r.Progress(), "k0", CardProgress{Box: 1, Due: march(6), Introduced: march(1)})
 	assertProgress(t, r.Progress(), "k1", CardProgress{Box: 1, Due: march(6), Introduced: march(5)})
@@ -209,17 +260,23 @@ func dueProgress(deck Deck, n int, due Date) Progress {
 	return progress
 }
 
-func TestDailyReviewDealsEveryDueCardShuffledThenNewCardsInDeckOrder(t *testing.T) {
+func TestDailyReviewDealsEveryDueCardShuffledAndPullsNewCardsInDeckOrder(t *testing.T) {
 	deck := testDeck(30)
 	progress := dueProgress(deck, 20, march(5))
 	dealtWith := func(seed uint64) []answer {
-		return review(t, NewDailyReview(deck, progress, march(5), testRation, rand.NewPCG(seed, seed)))
+		r := NewDailyReview(deck, progress, march(5), testRation, rand.NewPCG(seed, seed))
+		dealt := review(t, r)
+		if len(dealt) != 20 {
+			t.Fatalf("dealt %d cards before a pull, want only the 20 Due", len(dealt))
+		}
+		r.PullNextRation()
+		return append(dealt, review(t, r)...)
 	}
 
 	a1, a2, b := dealtWith(1), dealtWith(1), dealtWith(42)
 
 	if len(a1) != 30 {
-		t.Fatalf("dealt %d cards, want 20 Due + 10 New", len(a1))
+		t.Fatalf("dealt %d cards, want 20 Due + 10 New pulled", len(a1))
 	}
 	dueKeys, newKeys := keysOf(a1[:20]), keysOf(a1[20:])
 	for _, a := range a1[:20] {
@@ -252,52 +309,71 @@ func deckKeys(deck Deck) []string {
 	return keys
 }
 
-func TestRerunningTheSameDayIntroducesNoExtraNewCards(t *testing.T) {
+func TestRerunningTheSameDayIntroducesNoNewCardsByItself(t *testing.T) {
 	deck := testDeck(40)
-	_, progress := reviewOn(t, deck, Progress{}, day1)
+	_, progress := meetNewCardsOn(t, deck, Progress{}, day1)
 
 	dealt, _ := reviewOn(t, deck, progress, day1)
 
 	if len(dealt) != 0 {
-		t.Errorf("a same-day rerun dealt %v, want nothing: today's Ration is spent", keysOf(dealt))
+		t.Errorf("a same-day rerun dealt %v, want nothing until the next pull", keysOf(dealt))
 	}
 }
 
-func TestQuittingMidReviewLeavesTheRestOfTheRationForTheSameDay(t *testing.T) {
+func TestEveryPullTheSameDayBringsAnotherWholeRation(t *testing.T) {
 	deck := testDeck(40)
-	r := NewDailyReview(deck, Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	_, progress := meetNewCardsOn(t, deck, Progress{}, day1)
+
+	dealt, _ := meetNewCardsOn(t, deck, progress, day1)
+
+	if want := deckKeys(deck[testRation : 2*testRation]); !slices.Equal(keysOf(dealt), want) {
+		t.Errorf("a second pull the same day dealt %v, want another whole Ration %v", keysOf(dealt), want)
+	}
+}
+
+func TestEachPullBringsTheRationTheReviewWasStartedWith(t *testing.T) {
+	deck := testDeck(40)
+	smallerRation := 5
+	r := NewDailyReview(deck, Progress{}, day1, smallerRation, rand.NewPCG(1, 2))
+
+	r.PullNextRation()
+
+	if want := deckKeys(deck[:smallerRation]); !slices.Equal(keysOf(review(t, r)), want) {
+		t.Errorf("a pull with a Ration of %d did not deal %v", smallerRation, want)
+	}
+}
+
+func TestQuittingMidPullLeavesTheUnansweredCardsNewForTheNextPull(t *testing.T) {
+	deck := testDeck(40)
+	r := pulledReview(t, deck)
 	for range 6 {
 		r.Flip()
 		r.Grade(true)
 	}
 
-	dealt, _ := reviewOn(t, deck, r.Progress(), day1)
+	rerun, _ := reviewOn(t, deck, r.Progress(), day1)
+	pulled, _ := meetNewCardsOn(t, deck, r.Progress(), day1)
 
-	if want := deckKeys(deck[6:15]); !slices.Equal(keysOf(dealt), want) {
-		t.Errorf("after quitting 6 New cards in, the rerun dealt %v, want the remaining 9: %v", keysOf(dealt), want)
+	if len(rerun) != 0 {
+		t.Errorf("after quitting 6 New cards in, the rerun dealt %v before a pull, want nothing", keysOf(rerun))
+	}
+	if want := deckKeys(deck[6 : 6+testRation]); !slices.Equal(keysOf(pulled), want) {
+		t.Errorf("after quitting 6 New cards in, the next pull dealt %v, want %v", keysOf(pulled), want)
 	}
 }
 
-func TestNewCardsNeverGoBelowZeroWhenMoreThanTheRationWasIntroducedToday(t *testing.T) {
+func TestTheNextDayStartsWithNoNewCardsUntilThePull(t *testing.T) {
 	deck := testDeck(40)
-	_, progress := reviewOn(t, deck, Progress{}, day1)
+	_, progress := meetNewCardsOn(t, deck, Progress{}, march(1))
 
-	smallerRation := 5
-	r := NewDailyReview(deck, progress, day1, smallerRation, rand.NewPCG(1, 2))
-
+	r := NewDailyReview(deck, progress, march(2), testRation, rand.NewPCG(1, 2))
 	if !r.Done() {
-		t.Errorf("with 15 introduced today and a Ration of 5, %d cards were dealt; want none", r.Remaining())
+		t.Fatalf("the second day dealt %d cards with nothing Due, want none until a pull", r.Remaining())
 	}
-}
+	r.PullNextRation()
 
-func TestTheNextDayBringsAFreshRation(t *testing.T) {
-	deck := testDeck(40)
-	_, progress := reviewOn(t, deck, Progress{}, march(1))
-
-	dealt, _ := reviewOn(t, deck, progress, march(2))
-
-	if want := deckKeys(deck[15:30]); !slices.Equal(keysOf(dealt), want) {
-		t.Errorf("the second day dealt %v, want the next Ration %v (nothing is Due yet)", keysOf(dealt), want)
+	if want := deckKeys(deck[15:30]); !slices.Equal(keysOf(review(t, r)), want) {
+		t.Errorf("the second day's pull did not deal the next Ration %v", want)
 	}
 }
 
@@ -321,7 +397,7 @@ func TestEverythingThatBecameDueOverSkippedDaysIsDealtOnReturn(t *testing.T) {
 }
 
 func TestGradeIsInertBeforeTheCardIsFlipped(t *testing.T) {
-	r := NewDailyReview(testDeck(3), Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	r := pulledReview(t, testDeck(3))
 	before, _ := r.Current()
 
 	r.Grade(true)
@@ -335,7 +411,7 @@ func TestGradeIsInertBeforeTheCardIsFlipped(t *testing.T) {
 }
 
 func TestAMissedNewCardIsStillMarkedNewWhenItComesBackRequeued(t *testing.T) {
-	r := NewDailyReview(testDeck(1), Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	r := pulledReview(t, testDeck(1))
 
 	dealt := review(t, r, "k0")
 
@@ -359,7 +435,7 @@ func TestProgressForCardsNoLongerInTheDeckIsKeptAndNeverDealt(t *testing.T) {
 	gone := CardProgress{Box: 3, Due: march(2), Introduced: march(1)}
 	progress := Progress{identity("no longer in the deck"): gone}
 
-	dealt, after := reviewOn(t, testDeck(2), progress, march(5))
+	dealt, after := meetNewCardsOn(t, testDeck(2), progress, march(5))
 
 	if want := []string{"k0", "k1"}; !slices.Equal(keysOf(dealt), want) {
 		t.Errorf("dealt %v, want only the Deck's own cards %v", keysOf(dealt), want)
@@ -376,12 +452,17 @@ func TestProgressFollowsModeAndKeysNotTheDescription(t *testing.T) {
 
 	r := NewDailyReview(deck, progress, march(3), testRation, rand.NewPCG(1, 2))
 	var dealt []answer
-	for !r.Done() {
-		card, _ := r.Current()
-		dealt = append(dealt, answer{keys: string(card.Mode) + " " + card.Keys, isNew: r.CurrentIsNew()})
-		r.Flip()
-		r.Grade(true)
+	gotEveryCard := func() {
+		for !r.Done() {
+			card, _ := r.Current()
+			dealt = append(dealt, answer{keys: string(card.Mode) + " " + card.Keys, isNew: r.CurrentIsNew()})
+			r.Flip()
+			r.Grade(true)
+		}
 	}
+	gotEveryCard()
+	r.PullNextRation()
+	gotEveryCard()
 
 	if want := []answer{{"normal dd", false}, {"visual dd", true}}; !slices.Equal(dealt, want) {
 		t.Errorf("dealt %+v, want the reworded card as Due and the other mode's card as New", dealt)
@@ -390,70 +471,88 @@ func TestProgressFollowsModeAndKeysNotTheDescription(t *testing.T) {
 
 func TestDailyReviewAcrossSeveralDays(t *testing.T) {
 	deck := testDeck(20)
-	progress := Progress{}
 	var dealt []answer
 
-	// Day 1: the Ration of 15 New cards; k3 is missed and comes back at the end.
-	dealt, progress = reviewOn(t, deck, progress, march(1), "k3")
+	// Day 1: nothing is Due; the first pull brings 15 New cards and k3 is missed.
+	r := NewDailyReview(deck, Progress{}, march(1), testRation, rand.NewPCG(1, 2))
+	if !r.Done() {
+		t.Fatalf("day 1 dealt %d cards before a pull, want none", r.Remaining())
+	}
+	r.PullNextRation()
+	dealt = review(t, r, "k3")
 	if want := append(deckKeys(deck[:15]), "k3"); !slices.Equal(keysOf(dealt), want) {
 		t.Fatalf("day 1 dealt %v, want %v", keysOf(dealt), want)
 	}
+	progress := r.Progress()
 	assertProgress(t, progress, "k3", CardProgress{Box: 1, Due: march(2), Introduced: march(1)})
 	assertProgress(t, progress, "k0", CardProgress{Box: 2, Due: march(3), Introduced: march(1)})
 
-	// Day 2: only the missed card is Due, then the last 5 New cards.
+	// Day 2: only the missed card is Due, and no pull is made.
 	dealt, progress = reviewOn(t, deck, progress, march(2))
-	if want := append([]string{"k3"}, deckKeys(deck[15:])...); !slices.Equal(keysOf(dealt), want) {
-		t.Fatalf("day 2 dealt %v, want %v", keysOf(dealt), want)
-	}
-	if dealt[0].isNew || !dealt[1].isNew {
-		t.Errorf("day 2: k3 is a review and k15 is New, got %+v", dealt[:2])
+	if want := []answer{{"k3", false}}; !slices.Equal(dealt, want) {
+		t.Fatalf("day 2 dealt %+v, want %+v", dealt, want)
 	}
 	assertProgress(t, progress, "k3", CardProgress{Box: 2, Due: march(4), Introduced: march(1)})
+	if got := TodaysKeys(deck, progress, march(2)); len(got) != 0 {
+		t.Errorf("day 2 Today's keys = %v, want none without a pull", deckKeys(got))
+	}
 
-	// Day 3: the 14 cards got on day 1 are Due; k0 is missed. No New cards remain.
-	dealt, progress = reviewOn(t, deck, progress, march(3), "k0")
+	// Day 3: the 14 cards got on day 1 are Due and k0 is missed; then the pull
+	// brings the last 5 New cards.
+	r = NewDailyReview(deck, progress, march(3), testRation, rand.NewPCG(1, 2))
+	dealt = review(t, r, "k0")
 	if len(dealt) != 15 || dealt[len(dealt)-1].keys != "k0" {
 		t.Fatalf("day 3 dealt %v, want the 14 Due cards and k0 again at the end", keysOf(dealt))
 	}
 	for _, a := range dealt {
 		if a.isNew {
-			t.Errorf("day 3: %q marked New, but every card has been introduced", a.keys)
+			t.Errorf("day 3: %q marked New before the pull", a.keys)
 		}
 	}
+	r.PullNextRation()
+	dealt = review(t, r)
+	if want := deckKeys(deck[15:]); !slices.Equal(keysOf(dealt), want) {
+		t.Fatalf("day 3 pull dealt %v, want %v", keysOf(dealt), want)
+	}
+	if !r.CaughtUp() {
+		t.Error("day 3: CaughtUp() = false once every card is introduced and nothing is Due")
+	}
+	progress = r.Progress()
 	assertProgress(t, progress, "k0", CardProgress{Box: 1, Due: march(4), Introduced: march(1)})
 	assertProgress(t, progress, "k1", CardProgress{Box: 3, Due: march(7), Introduced: march(1)})
+	assertProgress(t, progress, "k15", CardProgress{Box: 2, Due: march(5), Introduced: march(3)})
 
-	// Day 4: k0 (missed yesterday), k3, and the 5 cards introduced on day 2.
+	// Day 4: k0 (missed yesterday) and k3.
 	dealt, progress = reviewOn(t, deck, progress, march(4))
-	got := slices.Sorted(slices.Values(keysOf(dealt)))
-	if want := []string{"k0", "k15", "k16", "k17", "k18", "k19", "k3"}; !slices.Equal(got, want) {
+	if got, want := slices.Sorted(slices.Values(keysOf(dealt))), []string{"k0", "k3"}; !slices.Equal(got, want) {
 		t.Fatalf("day 4 dealt %v, want %v", got, want)
 	}
 	assertProgress(t, progress, "k0", CardProgress{Box: 2, Due: march(6), Introduced: march(1)})
 	assertProgress(t, progress, "k3", CardProgress{Box: 3, Due: march(8), Introduced: march(1)})
-	assertProgress(t, progress, "k15", CardProgress{Box: 3, Due: march(8), Introduced: march(2)})
 
-	// Day 5: nothing is Due and nothing is New.
-	dealt, _ = reviewOn(t, deck, progress, march(5))
-	if len(dealt) != 0 {
-		t.Errorf("day 5 dealt %v, want nothing", keysOf(dealt))
+	// Day 5: the 5 cards introduced on day 3.
+	dealt, progress = reviewOn(t, deck, progress, march(5))
+	if got, want := slices.Sorted(slices.Values(keysOf(dealt))), []string{"k15", "k16", "k17", "k18", "k19"}; !slices.Equal(got, want) {
+		t.Fatalf("day 5 dealt %v, want %v", got, want)
 	}
-}
+	assertProgress(t, progress, "k15", CardProgress{Box: 3, Due: march(9), Introduced: march(3)})
 
-func TestProgressForCardsNoLongerInTheDeckUsesNoneOfTodaysRation(t *testing.T) {
-	deck := testDeck(40)
-	_, progress := reviewOn(t, deck, Progress{}, day1)
-
-	dealt, _ := reviewOn(t, deck[testRation:], progress, day1)
-
-	if want := deckKeys(deck[testRation : 2*testRation]); !slices.Equal(keysOf(dealt), want) {
-		t.Errorf("with today's New cards gone from the Deck, dealt %v, want a whole Ration %v", keysOf(dealt), want)
+	// Day 6: only k0; a pull brings nothing, as no New cards remain.
+	r = NewDailyReview(deck, progress, march(6), testRation, rand.NewPCG(1, 2))
+	if got := keysOf(review(t, r)); !slices.Equal(got, []string{"k0"}) {
+		t.Fatalf("day 6 dealt %v, want [k0]", got)
+	}
+	r.PullNextRation()
+	if !r.Done() || !r.CaughtUp() {
+		t.Errorf("day 6: a pull with no New cards left dealt %d cards", r.Remaining())
+	}
+	if next, ok := r.NextDue(); !ok || next != march(7) {
+		t.Errorf("day 6 NextDue() = %v, %v, want %v", next, ok, march(7))
 	}
 }
 
 func TestGradeReportsWhetherItTookEffect(t *testing.T) {
-	r := NewDailyReview(testDeck(1), Progress{}, day1, testRation, rand.NewPCG(1, 2))
+	r := pulledReview(t, testDeck(1))
 
 	if r.Grade(true) {
 		t.Error("Grade() before Flip() reported taking effect")

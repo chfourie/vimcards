@@ -4,9 +4,9 @@ import "fmt"
 
 // Activity is what a session does, chosen in setup: a Deck Run (shuffled
 // deck, each card once, self-graded, missed cards re-queued), Endless Mode (a
-// random card forever, no grading, no end), the Daily Review (every Due card
-// plus the day's Ration of New cards, the only Activity that touches
-// Progress), or the Reference (a read-only, browsable view of the scoped deck
+// random card forever, no grading, no end), the Daily Review (every Due card,
+// then New cards a Ration at a time when the user pulls them, the only
+// Activity that touches Progress), or the Reference (a read-only, browsable view of the scoped deck
 // — no flipping, grading, or shuffling). The umbrella term formerly called
 // "drill style".
 type Activity string

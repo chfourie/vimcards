@@ -2,8 +2,8 @@ package core
 
 const knownFromBox = 3
 
-// Gauge is the setup menu's view of today's workload and of how much of the
-// essential Tier is Known.
+// Gauge is the setup menu's view of today's Due cards, the New cards left to
+// pull and how much of the essential Tier is Known.
 type Gauge struct {
 	Due            int
 	New            int
@@ -12,13 +12,13 @@ type Gauge struct {
 }
 
 // Summarize returns the Gauge for the Daily Review that would start today
-// over deck with the given Ration.
-func Summarize(deck Deck, progress Progress, today Date, ration int) Gauge {
-	g := Gauge{
-		Due: len(dueCards(deck, progress, today)),
-		New: len(newCardsToIntroduce(deck, progress, rationLeft(deck, progress, today, ration))),
-	}
+// over deck.
+func Summarize(deck Deck, progress Progress, today Date) Gauge {
+	g := Gauge{Due: len(dueCards(deck, progress, today))}
 	for _, card := range deck {
+		if _, reviewed := progress[card.Identity()]; !reviewed {
+			g.New++
+		}
 		if effectiveTier(card) != TierEssential {
 			continue
 		}

@@ -31,11 +31,13 @@ func assembled(t *testing.T, packs ...Pack) Deck {
 	return deck
 }
 
-// newCardsDealt returns the keys of the New cards a Daily Review with the
-// given ration deals on day1, in the order they are dealt.
+// newCardsDealt returns the keys of the New cards one pull of the given
+// ration deals on day1, in the order they are dealt.
 func newCardsDealt(t *testing.T, deck Deck, progress Progress, ration int) []string {
 	t.Helper()
 	r := NewDailyReview(deck, progress, day1, ration, rand.NewPCG(1, 2))
+	review(t, r)
+	r.PullNextRation()
 	var keys []string
 	for _, a := range review(t, r) {
 		if a.isNew {
@@ -114,9 +116,11 @@ func TestATierExhaustedMidRationIsFinishedBeforeTheNextTierStarts(t *testing.T) 
 	const ration = 4
 
 	day1Review := NewDailyReview(deck, Progress{}, day1, ration, rand.NewPCG(1, 2))
+	day1Review.PullNextRation()
 	assertKeys(t, keysOf(review(t, day1Review)), "ve1", "ve2", "ve3", "le1")
 
 	day2Review := NewDailyReview(deck, day1Review.Progress(), march(2), ration, rand.NewPCG(1, 2))
+	day2Review.PullNextRation()
 	assertKeys(t, keysOf(review(t, day2Review)), "ve4", "le2", "vu1", "lu1")
 }
 

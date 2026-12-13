@@ -68,7 +68,7 @@ type SetupModel struct {
 	selected map[string]bool
 
 	// cursor walks a flat item list: 0 = activity, 1 = first side,
-	// 2 = new per day, then the category grid in column-major order.
+	// 2 = new per batch, then the category grid in column-major order.
 	cursor        int
 	notice        string
 	pendingG      bool // a leading g is armed, waiting for the second g of gg
@@ -111,7 +111,7 @@ func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first cor
 
 // WithDailyReview makes the Daily Review startable from the menu: dailyIO
 // supplies today's date and the stored Progress, ration is how many New
-// cards a day's review introduces, and onRation is told whenever the user
+// cards one pull introduces, and onRation is told whenever the user
 // changes it, the hook for persisting it.
 func (m SetupModel) WithDailyReview(dailyIO DailyReviewIO, ration int, onRation func(int)) SetupModel {
 	m.dailyIO, m.ration, m.onRation = dailyIO, ration, onRation
@@ -175,7 +175,7 @@ func (m *SetupModel) reloadProgress() {
 	progress, err := m.dailyIO.LoadProgress()
 	m.progressErr = err
 	if err == nil {
-		m.gauge = core.Summarize(m.deck, progress, m.dailyIO.Today(), m.ration)
+		m.gauge = core.Summarize(m.deck, progress, m.dailyIO.Today())
 	}
 }
 
@@ -515,10 +515,10 @@ func (m SetupModel) firstSideRow() string {
 func (m SetupModel) rationRow() string {
 	value := "‹ " + itoa(m.ration) + " ›"
 	if !m.activity.UsesRation() {
-		return m.cursorMarker(rationItem) + dimFieldLabel.Render("New per day") +
+		return m.cursorMarker(rationItem) + dimFieldLabel.Render("New per batch") +
 			faintStyle.Render(value+"   (Daily Review only)")
 	}
-	return m.fieldRow(rationItem, "New per day", choiceOn.Render(value))
+	return m.fieldRow(rationItem, "New per batch", choiceOn.Render(value))
 }
 
 func (m SetupModel) cursorMarker(index int) string {

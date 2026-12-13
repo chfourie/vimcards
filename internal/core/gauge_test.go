@@ -14,13 +14,13 @@ func tieredDeck(tiers ...Tier) Deck {
 	return deck
 }
 
-func TestGaugeOfAFreshStartIsNothingDueAndTheRationNew(t *testing.T) {
+func TestGaugeOfAFreshStartIsNothingDueAndEveryCardNew(t *testing.T) {
 	deck := testDeck(40)
 	deck[0].Tier, deck[1].Tier = TierEssential, TierEssential
 
-	got := Summarize(deck, Progress{}, day1, testRation)
+	got := Summarize(deck, Progress{}, day1)
 
-	want := Gauge{Due: 0, New: testRation, EssentialKnown: 0, EssentialTotal: 2}
+	want := Gauge{Due: 0, New: 40, EssentialKnown: 0, EssentialTotal: 2}
 	if got != want {
 		t.Errorf("Summarize = %+v, want %+v", got, want)
 	}
@@ -37,7 +37,7 @@ func TestGaugeCountsDueCardsAndKnownEssentialCards(t *testing.T) {
 		identity("gone"): {Box: 5, Due: march(1), Introduced: march(1)},  // orphan: not in the Deck
 	}
 
-	got := Summarize(deck, progress, today, testRation)
+	got := Summarize(deck, progress, today)
 
 	want := Gauge{Due: 3, New: 2, EssentialKnown: 2, EssentialTotal: 4}
 	if got != want {
@@ -45,46 +45,47 @@ func TestGaugeCountsDueCardsAndKnownEssentialCards(t *testing.T) {
 	}
 }
 
-func TestGaugeNewCountsWhatIsLeftOfTodaysRation(t *testing.T) {
+func TestGaugeNewCountsTheNewCardsLeftInTheDeck(t *testing.T) {
 	deck := testDeck(40)
-	_, progress := reviewOn(t, deck, Progress{}, day1)
+	_, progress := meetNewCardsOn(t, deck, Progress{}, day1)
 
-	if got := Summarize(deck, progress, day1, 20).New; got != 20-testRation {
-		t.Errorf("New after introducing %d today with a Ration of 20 = %d, want %d", testRation, got, 20-testRation)
+	if got := Summarize(deck, progress, day1).New; got != 40-testRation {
+		t.Errorf("New after meeting %d cards = %d, want %d", testRation, got, 40-testRation)
 	}
-	if got := Summarize(deck, progress, day1, 10).New; got != 0 {
-		t.Errorf("New once the Ration is spent = %d, want 0", got)
+	if got := Summarize(deck, progress, day1.AddDays(1)).New; got != 40-testRation {
+		t.Errorf("New on the next day = %d, want still %d", got, 40-testRation)
 	}
-	if got := Summarize(deck, progress, day1.AddDays(1), 10).New; got != 10 {
-		t.Errorf("New on the next day = %d, want the Ration of 10", got)
+
+	_, progress = meetNewCardsOn(t, deck, progress, day1)
+	if got := Summarize(deck, progress, day1).New; got != 40-2*testRation {
+		t.Errorf("New after a second pull = %d, want %d", got, 40-2*testRation)
 	}
 }
 
-func TestGaugeMatchesWhatTheDailyReviewDeals(t *testing.T) {
+func TestGaugeMatchesWhatTheDailyReviewDealsAndWhatPullsCanBring(t *testing.T) {
 	deck := testDeck(30)
-	_, progress := reviewOn(t, deck, Progress{}, day1, "k3", "k7")
+	_, progress := meetNewCardsOn(t, deck, Progress{}, day1, "k3", "k7")
 	today := NewDate(2026, time.March, 3)
 
-	gauge := Summarize(deck, progress, today, testRation)
+	gauge := Summarize(deck, progress, today)
 	r := NewDailyReview(deck, progress, today, testRation, rand.NewPCG(1, 2))
 	dealt := review(t, r)
-
-	newDealt := 0
-	for _, a := range dealt {
-		if a.isNew {
-			newDealt++
-		}
+	newPulled := 0
+	for !r.CaughtUp() {
+		r.PullNextRation()
+		newPulled += len(review(t, r))
 	}
-	if gauge.Due != len(dealt)-newDealt || gauge.New != newDealt {
-		t.Errorf("gauge = %+v, but the review dealt %d Due and %d New", gauge, len(dealt)-newDealt, newDealt)
+
+	if gauge.Due != len(dealt) || gauge.New != newPulled {
+		t.Errorf("gauge = %+v, but the review dealt %d Due and pulls brought %d New", gauge, len(dealt), newPulled)
 	}
 }
 
 func TestGaugeNewIgnoresCardsIntroducedTodayThatAreNoLongerInTheDeck(t *testing.T) {
 	deck := testDeck(40)
-	_, progress := reviewOn(t, deck, Progress{}, day1)
+	_, progress := meetNewCardsOn(t, deck, Progress{}, day1)
 
-	if got := Summarize(deck[testRation:], progress, day1, testRation).New; got != testRation {
-		t.Errorf("New with today's New cards gone from the Deck = %d, want the whole Ration of %d", got, testRation)
+	if got := Summarize(deck[testRation:], progress, day1).New; got != 40-testRation {
+		t.Errorf("New with today's New cards gone from the Deck = %d, want %d", got, 40-testRation)
 	}
 }

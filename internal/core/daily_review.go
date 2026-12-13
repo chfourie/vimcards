@@ -2,13 +2,14 @@ package core
 
 import "math/rand/v2"
 
-// DefaultRation is how many New cards a Daily Review introduces per calendar
-// day unless told otherwise.
+// DefaultRation is how many New cards one pull of the next Ration introduces
+// unless told otherwise.
 const DefaultRation = 15
 
 // DailyReview is the session for learning across days: it deals every Due
-// card, then the day's New cards, always description side first, self-graded
-// like a Deck Run. Each grade updates the Progress it was started with.
+// card, then New cards only when the user pulls the next Ration, always
+// description side first, self-graded like a Deck Run. Each grade updates the
+// Progress it was started with.
 type DailyReview struct {
 	queue    []Card
 	isNew    map[Identity]bool
@@ -22,8 +23,7 @@ type DailyReview struct {
 }
 
 // NewDailyReview starts today's review of the whole deck: every Due card,
-// shuffled with src, then what is left of today's ration of New cards. It
-// works on its own copy of progress.
+// shuffled with src, and no New cards. It works on its own copy of progress.
 func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src rand.Source) *DailyReview {
 	r := &DailyReview{
 		isNew:    map[Identity]bool{},
@@ -38,25 +38,28 @@ func NewDailyReview(deck Deck, progress Progress, today Date, ration int, src ra
 	rand.New(src).Shuffle(len(r.queue), func(i, j int) {
 		r.queue[i], r.queue[j] = r.queue[j], r.queue[i]
 	})
-
-	r.dealNewCards(rationLeft(deck, r.progress, today, ration))
 	return r
 }
 
-// PullNextRation adds one more Ration's worth of New cards to a finished
-// review, in introduction order. They count as introduced today once graded.
+// PullNextRation adds one Ration's worth of New cards to a finished review,
+// in introduction order. They count as introduced today once graded.
 func (r *DailyReview) PullNextRation() {
-	if r.Done() {
-		r.dealNewCards(r.ration)
+	if !r.Done() {
+		return
 	}
-}
-
-func (r *DailyReview) dealNewCards(n int) {
-	for _, card := range newCardsToIntroduce(r.deck, r.progress, n) {
+	for _, card := range r.nextRation() {
 		r.isNew[card.Identity()] = true
 		r.queue = append(r.queue, card)
 	}
 }
+
+func (r *DailyReview) nextRation() []Card {
+	return newCardsToIntroduce(r.deck, r.progress, r.ration)
+}
+
+// NextRationSize is how many New cards the next pull would introduce: the
+// Ration, or fewer when fewer New cards are left in the Deck.
+func (r *DailyReview) NextRationSize() int { return len(r.nextRation()) }
 
 func dueCards(deck Deck, progress Progress, today Date) []Card {
 	var due []Card
@@ -138,7 +141,7 @@ func (r *DailyReview) TodaysKeys() Deck { return TodaysKeys(r.deck, r.progress, 
 // CaughtUp reports a finished review with no New cards left in the Deck to
 // pull: there is nothing to do until NextDue.
 func (r *DailyReview) CaughtUp() bool {
-	return r.Done() && len(newCardsToIntroduce(r.deck, r.progress, 1)) == 0
+	return r.Done() && r.NextRationSize() == 0
 }
 
 // NextDue is the earliest Due date among the Deck's reviewed cards; ok is

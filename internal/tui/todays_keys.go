@@ -65,7 +65,7 @@ func (m DailyReviewModel) todaysKeysBindings() []binding {
 func (m DailyReviewModel) todaysKeysLines() []string {
 	cards := m.review.TodaysKeys()
 	if len(cards) == 0 {
-		return []string{dimStyle.Render("No New cards were introduced today.")}
+		return []string{m.noKeysYetLine()}
 	}
 	keysW := min(widestKeys(cards), referenceKeysMax)
 	lines := make([]string, len(cards))
@@ -73,6 +73,18 @@ func (m DailyReviewModel) todaysKeysLines() []string {
 		lines[i] = referenceCardLine(card, keysW, m.width-4, "")
 	}
 	return lines
+}
+
+func (m DailyReviewModel) noKeysYetLine() string {
+	if m.review.CaughtUp() {
+		return dimStyle.Render("No New cards were introduced today.")
+	}
+	newCards := " new cards."
+	if m.review.NextRationSize() == 1 {
+		newCards = " new card."
+	}
+	return dimStyle.Render("No new keys yet today. Press ") + keysStyle.Render(pullNextRationKey) +
+		dimStyle.Render(" to meet "+itoa(m.review.NextRationSize())+newCards)
 }
 
 func widestKeys(cards core.Deck) int {

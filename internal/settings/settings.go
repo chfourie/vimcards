@@ -26,7 +26,7 @@ const FileName = "settings.yaml"
 // Settings are the drill settings persisted between launches. An empty
 // Categories list means the whole deck (the default scope). Layout is the
 // Reference's last-used presentation, restored so it opens the way it was
-// left. Ration is how many New cards the Daily Review introduces per day.
+// left. Ration is how many New cards one pull of the Daily Review introduces.
 // DisabledPacks names the Packs that are kept on disk but contribute nothing
 // to the Deck.
 type Settings struct {

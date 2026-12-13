@@ -305,12 +305,7 @@ func (m SetupModel) withDeck(d core.Deck) SetupModel {
 
 	m.deck = d
 	m.cats = core.Categories(d)
-	m.counts = make(map[string]int, len(m.cats))
-	for _, card := range d {
-		for _, c := range card.Categories {
-			m.counts[c]++
-		}
-	}
+	m.counts = core.CategoryCounts(d)
 	m.selected = make(map[string]bool, len(m.cats))
 	survivors := 0
 	for _, c := range m.cats {

@@ -86,12 +86,7 @@ func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first cor
 	onStart func(core.Activity, core.FirstSide, core.Layout, []string)) SetupModel {
 
 	cats := core.Categories(deck)
-	counts := make(map[string]int, len(cats))
-	for _, card := range deck {
-		for _, c := range card.Categories {
-			counts[c]++
-		}
-	}
+	counts := core.CategoryCounts(deck)
 
 	selected := make(map[string]bool, len(cats))
 	if len(scope) == 0 {

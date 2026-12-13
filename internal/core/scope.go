@@ -72,3 +72,15 @@ func formatCategories(cats []string) string {
 	}
 	return out
 }
+
+// CategoryCounts is how many cards of deck carry each category; a card
+// carrying several categories counts under each.
+func CategoryCounts(deck Deck) map[string]int {
+	counts := map[string]int{}
+	for _, card := range deck {
+		for _, c := range card.Categories {
+			counts[c]++
+		}
+	}
+	return counts
+}

@@ -115,12 +115,7 @@ func (s *server) getSetup(w http.ResponseWriter, _ *http.Request) {
 	d := loaded.Deck
 
 	cats := core.Categories(d)
-	counts := make(map[string]int, len(cats))
-	for _, card := range d {
-		for _, c := range card.Categories {
-			counts[c]++
-		}
-	}
+	counts := core.CategoryCounts(d)
 	catList := make([]categoryJSON, len(cats))
 	for i, c := range cats {
 		catList[i] = categoryJSON{Name: c, Count: counts[c]}

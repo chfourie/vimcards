@@ -162,3 +162,17 @@ func TestScopeWorksWithEndlessRun(t *testing.T) {
 		run.Advance()
 	}
 }
+
+func TestCategoryCountsCountsEachCardUnderEveryCategoryItCarries(t *testing.T) {
+	got := CategoryCounts(categorizedDeck())
+
+	want := map[string]int{"motions": 1, "windows/panes": 2, "visual mode": 1, "marks": 1}
+	if len(got) != len(want) {
+		t.Fatalf("CategoryCounts = %v, want %v", got, want)
+	}
+	for c, n := range want {
+		if got[c] != n {
+			t.Errorf("CategoryCounts[%q] = %d, want %d", c, got[c], n)
+		}
+	}
+}

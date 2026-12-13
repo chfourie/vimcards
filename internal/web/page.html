@@ -30,6 +30,8 @@
   --mode-operator: #0891B2;
   --mode-terminal: #DC2626;
   --mode-any: #6B7280;
+  --mode-explorer: #EA580C;
+  --mode-picker: #DB2777;
 
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
@@ -57,6 +59,8 @@
     --mode-operator: #89DCEB;
     --mode-terminal: #F38BA8;
     --mode-any: #9399B2;
+    --mode-explorer: #FAB387;
+    --mode-picker: #F5C2E7;
   }
 }
 body[data-mode="normal"]           { --mode: var(--mode-normal); }
@@ -68,6 +72,8 @@ body[data-mode="command"]          { --mode: var(--mode-command); }
 body[data-mode="operator-pending"] { --mode: var(--mode-operator); }
 body[data-mode="terminal"]         { --mode: var(--mode-terminal); }
 body[data-mode="any"]              { --mode: var(--mode-any); }
+body[data-mode="explorer"]         { --mode: var(--mode-explorer); }
+body[data-mode="picker"]           { --mode: var(--mode-picker); }
 
 /* ---------- base ---------- */
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -423,6 +429,8 @@ main {
 .ref-badge[data-mode="command"]          { --mode: var(--mode-command); }
 .ref-badge[data-mode="operator-pending"] { --mode: var(--mode-operator); }
 .ref-badge[data-mode="terminal"]         { --mode: var(--mode-terminal); }
+.ref-badge[data-mode="explorer"]         { --mode: var(--mode-explorer); }
+.ref-badge[data-mode="picker"]           { --mode: var(--mode-picker); }
 .ref-alts { flex-basis: 100%; color: var(--faint); font-size: .78rem; }
 .ref-alts code {
   font-family: var(--mono); color: var(--subtle);

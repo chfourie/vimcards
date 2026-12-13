@@ -65,10 +65,33 @@ cards:
 	}
 }
 
+func TestParsePackRejectsAnUnknownContextNamingTheKnownOnes(t *testing.T) {
+	src := "cards:\n  - mode: neo-tree\n    description: d\n    keys: a\n"
+	_, err := ParsePack("mine", LayerOwn, []byte(src))
+	if err == nil {
+		t.Fatal("expected error for unknown mode, got nil")
+	}
+	for _, want := range []string{"neo-tree", "explorer", "picker"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error should mention %q, got: %v", want, err)
+		}
+	}
+}
+
+func TestAContextCardHasADifferentIdentityFromTheNormalCardWithTheSameKeys(t *testing.T) {
+	normal := Card{Mode: ModeNormal, Keys: "a"}
+	for _, m := range []Mode{ModeExplorer, ModePicker} {
+		if (Card{Mode: m, Keys: "a"}).Identity() == normal.Identity() {
+			t.Errorf("%s a shares its identity with normal a", m)
+		}
+	}
+}
+
 func TestParsePackAcceptsEveryKnownMode(t *testing.T) {
 	for _, m := range []Mode{
 		ModeNormal, ModeInsert, ModeVisual, ModeVisualLine, ModeVisualBlock,
 		ModeCommand, ModeOperatorPending, ModeTerminal, ModeAny,
+		ModeExplorer, ModePicker,
 	} {
 		src := "cards:\n  - mode: " + string(m) + "\n    description: d\n    keys: k\n"
 		if _, err := ParsePack("mine", LayerOwn, []byte(src)); err != nil {

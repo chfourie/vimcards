@@ -4,9 +4,15 @@
 // are thin views over this package.
 package core
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
-// Mode is the Vim mode a Card applies to, from a fixed vocabulary.
+// Mode is where a Card's keys apply, from a fixed vocabulary: a Vim mode, or
+// a context mode naming a plugin window whose keys mean something else there
+// (LazyVim's file explorer and pickers).
 type Mode string
 
 const (
@@ -19,12 +25,26 @@ const (
 	ModeOperatorPending Mode = "operator-pending"
 	ModeTerminal        Mode = "terminal"
 	ModeAny             Mode = "any"
+	ModeExplorer        Mode = "explorer"
+	ModePicker          Mode = "picker"
 )
 
-var validModes = map[Mode]bool{
-	ModeNormal: true, ModeInsert: true, ModeVisual: true,
-	ModeVisualLine: true, ModeVisualBlock: true, ModeCommand: true,
-	ModeOperatorPending: true, ModeTerminal: true, ModeAny: true,
+var modes = []Mode{
+	ModeNormal, ModeInsert, ModeVisual, ModeVisualLine, ModeVisualBlock,
+	ModeCommand, ModeOperatorPending, ModeTerminal, ModeAny,
+	ModeExplorer, ModePicker,
+}
+
+func isValidMode(m Mode) bool {
+	return slices.Contains(modes, m)
+}
+
+func modeNames() string {
+	names := make([]string, len(modes))
+	for i, m := range modes {
+		names[i] = string(m)
+	}
+	return strings.Join(names, ", ")
 }
 
 // Tier is a card's importance for day-to-day editing.
@@ -93,8 +113,8 @@ func validateMode(m Mode) error {
 	switch {
 	case m == "":
 		return fmt.Errorf("missing required field %q", "mode")
-	case !validModes[m]:
-		return fmt.Errorf("unknown mode %q (valid modes: normal, insert, visual, visual-line, visual-block, command, operator-pending, terminal, any)", m)
+	case !isValidMode(m):
+		return fmt.Errorf("unknown mode %q (valid modes: %s)", m, modeNames())
 	}
 	return nil
 }

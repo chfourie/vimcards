@@ -9,6 +9,10 @@
 # LazyVim. Cards whose stock behaviour LazyVim changes without changing the
 # key (f/t, n/N, visual </>, quote and bracket text objects) are reworded.
 #
+# Keys pressed inside the snacks explorer or a snacks picker use the
+# `explorer` and `picker` modes, so explorer `a` (add a file) or picker
+# `<C-k>` (previous result) never replaces a stock normal or insert card.
+#
 # Not hidden: normal grn, gra, grr and gri. LazyVim maps `gr` with nowait
 # once a language server attaches, but whether the stock gr* keys stay
 # reachable when typed has not been confirmed in a running editor.
@@ -78,33 +82,58 @@ cards:
     categories: [find & search]
     tier: rare
 
-  - mode: insert
-    description: In a picker, move down the results list (<C-k> moves up)
+  - mode: picker
+    description: Open the selected item (file, match, symbol…) and close the picker
+    keys: '<CR>'
+    categories: [find & search]
+    tier: essential
+
+  - mode: picker
+    description: Move down to the next result
     keys: '<C-j>'
     alternates: ['<C-n>', '<Down>']
     categories: [find & search]
     tier: essential
 
-  - mode: insert
-    description: In a picker, open the selected item in a vertical split
+  - mode: picker
+    description: Move up to the previous result
+    keys: '<C-k>'
+    alternates: ['<C-p>', '<Up>']
+    categories: [find & search]
+    tier: essential
+
+  - mode: picker
+    description: Open the selected item in a vertical split
     keys: '<C-v>'
     categories: [find & search, windows/panes]
     tier: useful
 
-  - mode: insert
-    description: In a picker, send the selected items (or all results) to the quickfix list
+  - mode: picker
+    description: Open the selected item in a horizontal split
+    keys: '<C-s>'
+    categories: [find & search, windows/panes]
+    tier: useful
+
+  - mode: picker
+    description: Select the current result and move to the next (to act on several at once)
+    keys: '<Tab>'
+    categories: [find & search]
+    tier: useful
+
+  - mode: picker
+    description: Send the selected items (or all results) to the quickfix list
     keys: '<C-q>'
     categories: [find & search]
     tier: useful
 
-  - mode: insert
+  - mode: picker
     description: In a grep picker, switch between live grep and fuzzy-filtering the results
     keys: '<C-g>'
     categories: [find & search]
     tier: rare
 
-  - mode: insert
-    description: In a picker, switch between the project root and the current directory
+  - mode: picker
+    description: Switch between the project root and the current directory
     keys: '<A-c>'
     categories: [find & search]
     tier: rare
@@ -119,24 +148,67 @@ cards:
     tier: essential
 
   - mode: normal
-    description: In the explorer or a picker list, open the selected file (in the explorer, expand or collapse a directory)
-    keys: '<CR>'
-    alternates: ['l']
-    categories: [explorer, find & search]
-    tier: essential
-
-  - mode: normal
-    description: In the explorer, go up to the parent directory
-    keys: '<BS>'
-    categories: [explorer]
-    tier: useful
-
-  - mode: normal
     description: Toggle the file explorer rooted at the current directory
     keys: '<leader>E'
     alternates: ['<leader>fE']
     categories: [explorer]
     tier: rare
+
+  - mode: explorer
+    description: Open the file under the cursor, or expand/collapse the directory
+    keys: '<CR>'
+    alternates: ['l']
+    categories: [explorer]
+    tier: essential
+
+  - mode: explorer
+    description: Close the directory under the cursor (or the one containing it)
+    keys: 'h'
+    categories: [explorer]
+    tier: useful
+
+  - mode: explorer
+    description: Re-root the explorer at the parent directory
+    keys: '<BS>'
+    categories: [explorer]
+    tier: useful
+
+  - mode: explorer
+    description: Add a file in the directory under the cursor (end the name with / for a directory)
+    keys: 'a'
+    categories: [explorer, buffers & files]
+    tier: essential
+
+  - mode: explorer
+    description: Rename the file or directory under the cursor
+    keys: 'r'
+    categories: [explorer, buffers & files]
+    tier: essential
+
+  - mode: explorer
+    description: Delete the file under the cursor (or the selected files), after confirming
+    keys: 'd'
+    categories: [explorer, buffers & files]
+    tier: essential
+
+  - mode: explorer
+    description: Copy the selected files into the directory under the cursor (with none selected, copy the file under the cursor to a new name)
+    keys: 'c'
+    categories: [explorer, buffers & files]
+    tier: useful
+
+  - mode: explorer
+    description: Move the selected files into the directory under the cursor (with none selected, rename instead)
+    keys: 'm'
+    categories: [explorer, buffers & files]
+    tier: useful
+
+  - mode: explorer
+    description: Show or hide hidden (dot) files
+    keys: 'H'
+    alternates: ['<A-h>']
+    categories: [explorer]
+    tier: useful
 
   # --- buffers & files -----------------------------------------------------
 

@@ -160,3 +160,15 @@ func TestSearchCancelRestores(t *testing.T) {
 		t.Fatalf("esc should restore pre-search offset; got %d", out.offset)
 	}
 }
+
+func TestReferenceCardLineBadgesOnlyInformativeModes(t *testing.T) {
+	for mode, wantBadge := range map[core.Mode]bool{
+		core.ModeNormal: false, core.ModeAny: false,
+		core.ModeInsert: true, core.ModeExplorer: true, core.ModePicker: true,
+	} {
+		line := referenceCardLine(core.Card{Mode: mode, Keys: "a", Description: "d"}, 4, 0, "")
+		if got := strings.Contains(line, "["+string(mode)+"]"); got != wantBadge {
+			t.Errorf("%s card line %q: badge shown = %v, want %v", mode, line, got, wantBadge)
+		}
+	}
+}

@@ -79,6 +79,25 @@ func TestAssembleKeepsCardsThatShareKeysButNotMode(t *testing.T) {
 	}
 }
 
+func TestAssembleKeepsAContextCardApartFromTheStockCardWithTheSameKeys(t *testing.T) {
+	packs := []Pack{
+		{Name: "vim", Layer: LayerBase, Cards: []Card{normalCard("a", "append")}},
+		{Name: "lazyvim", Layer: LayerShipped, Cards: []Card{
+			{Mode: ModeExplorer, Keys: "a", Description: "add a file"},
+			{Mode: ModePicker, Keys: "a", Description: "type a"},
+		}},
+	}
+
+	deck, err := Assemble(packs)
+	if err != nil {
+		t.Fatalf("Assemble returned error: %v", err)
+	}
+	want := "vim:a=append lazyvim:a=add a file lazyvim:a=type a"
+	if got := dealt(deck); got != want {
+		t.Errorf("Deck = %s\n want %s", got, want)
+	}
+}
+
 func TestAssembleHidesALowerLayerCard(t *testing.T) {
 	packs := []Pack{
 		{Name: "vim", Layer: LayerBase, Cards: []Card{normalCard("grn", "rename"), normalCard("w", "word")}},

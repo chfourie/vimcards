@@ -4,7 +4,7 @@ A memory/flashcard tool for learning Vim & Neovim keys, with a terminal TUI and 
 
 ## Glossary
 
-- **Card** — a single learnable fact with two sides: one side carries the Vim *mode* and a *description* of an action/motion; the other side carries the *key combination*. A card may belong to more than one category. A card is identified by its mode and key combination: no two cards in the Deck share both.
+- **Card** — a single learnable fact with two sides: one side carries the *mode* and a *description* of an action/motion; the other side carries the *key combination*. A card may belong to more than one category. A card is identified by its mode and key combination: no two cards in the Deck share both.
 - **Deck** — the full collection of cards available to the user: the cards of every enabled Pack, after higher layers have replaced or hidden lower ones.
 - **Pack** — a named set of cards, owned and editable by the user. The tool ships `vim` (core Vim plus Neovim-specific defaults) and `lazyvim` (LazyVim's default keymaps); a shipped Pack is copied into the user's configuration when first enabled. Users may also write Packs of their own (e.g. `personal`, for their own keymaps). A Pack is enabled, disabled or available; a disabled Pack is kept but contributes nothing to the Deck, and an available Pack is a shipped Pack not yet copied into the user's configuration. Packs are layered: `vim` at the base, then the other shipped Packs, then the user's own. A card replaces any lower-layer card with the same mode and key combination, and a Pack may hide a lower-layer card outright when its keys no longer do anything. Two cards in the same layer may not share a mode and key combination. _Avoid_: Starter Deck (retired; it is now the `vim` Pack).
 - **Tier** — a card's importance for day-to-day editing: `essential` (needed to work a full day without leaving the editor), `useful`, or `rare`. A card without a Tier is `useful`.
@@ -14,7 +14,7 @@ A memory/flashcard tool for learning Vim & Neovim keys, with a terminal TUI and 
 - **Category** — a named grouping of cards by topic (e.g. "visual mode", "windows/panes", "Neovim defaults"). Cards may carry multiple categories. The user can restrict a drill to one category.
 - **Canonical combination** — the single key combination a card teaches as *the* answer; the idiomatic/fastest form when synonyms exist.
 - **Alternate** — an equivalent key combination shown alongside the canonical one as supporting information, never as the primary answer.
-- **Description side** — the card side carrying the Vim mode and a description of the action/motion.
+- **Description side** — the card side carrying the mode and a description of the action/motion.
 - **Keys side** — the card side carrying the canonical combination and any alternates.
 - **First side** — the drill setting choosing which side a card shows before flipping: `description`, `keys`, or `random`. Random is decided independently per card, forcing bidirectional recall within one session.
 - **Deck Run** — a drill through a shuffled deck (or category) where each card appears exactly once and the run ends when the deck is exhausted. Runs are ephemeral: quitting abandons the run.
@@ -29,4 +29,4 @@ A memory/flashcard tool for learning Vim & Neovim keys, with a terminal TUI and 
 - **Today's keys** — the list of New cards introduced today, shown when a Daily Review ends: the user's practice list for hands-on work in the editor.
 - **Scope** — the set of categories a drill covers (default: all). A card is in scope if it carries any selected category.
 - **Self-grade** — after flipping a card in a Deck Run or Daily Review, the user marks it *got it* or *missed it*. Missed cards are re-queued at the end; the run or review ends only when every card has been got once. A Deck Run's grades are not persisted, a Daily Review's grades update Progress, and Endless Mode has no grading.
-- **Mode** — the Vim mode a card applies to, from a fixed vocabulary: `normal`, `insert`, `visual`, `visual-line`, `visual-block`, `command`, `operator-pending`, `terminal`, `any`.
+- **Mode** — where a card's keys apply, from a fixed vocabulary. Usually a Vim mode: `normal`, `insert`, `visual`, `visual-line`, `visual-block`, `command`, `operator-pending`, `terminal`, `any`. Or a *context mode*, for keys that only mean something inside one plugin window and would otherwise collide with a stock card: `explorer` (LazyVim's file explorer sidebar) and `picker` (a LazyVim fuzzy picker, its prompt or its results list). Because a card is identified by its mode and keys, explorer `a` (add a file) and normal `a` (append) are different cards, and neither replaces the other.

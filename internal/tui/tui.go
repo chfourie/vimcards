@@ -52,6 +52,8 @@ var modeColors = map[core.Mode]lipgloss.AdaptiveColor{
 	core.ModeOperatorPending: {Light: "#0891B2", Dark: "#89DCEB"},
 	core.ModeTerminal:        {Light: "#DC2626", Dark: "#F38BA8"},
 	core.ModeAny:             {Light: "#6B7280", Dark: "#9399B2"},
+	core.ModeExplorer:        {Light: "#EA580C", Dark: "#FAB387"},
+	core.ModePicker:          {Light: "#DB2777", Dark: "#F5C2E7"},
 }
 
 // Model is the Bubble Tea model for a Deck Run.

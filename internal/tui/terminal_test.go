@@ -2,6 +2,7 @@ package tui
 
 import (
 	"math/rand/v2"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -24,6 +25,10 @@ var ctrlI = tea.KeyPressMsg{Code: 'i', Mod: tea.ModCtrl}
 // when the program asks, a moment after the first screen is up. A terminal
 // without the protocol never answers.
 var kittyAnswer = tea.KeyboardEnhancementsMsg{Flags: 1}
+
+// silence is the terminal having had its time to answer and said nothing:
+// what tells the program it lacks the kitty keyboard protocol.
+var silence = terminalSilentMsg{}
 
 // running is the program showing first, after each of msgs in turn.
 func running(first Screen, msgs ...tea.Msg) app {
@@ -165,4 +170,112 @@ func TestATerminalThatAnswersWhileATypedAnswerIsPausedIsStillHeard(t *testing.T)
 	next := after(paused, key("enter"), key("d"), key("d"), key(" "))
 	shows(t, next.screen, "Jump forward", "type the keys")
 	hides(t, next.screen, "flip")
+}
+
+// fallbackMenu is the setup menu over a Deck of four cards in two
+// categories, each holding one card whose keys need the kitty keyboard
+// protocol, with the cursor on its first category, editing.
+func fallbackMenu(activity core.Activity, answer core.Answer) SetupModel {
+	deck := core.Deck{
+		{Mode: core.ModeNormal, Description: "next word", Keys: "w", Categories: []string{"jumps"}},
+		jumpForward,
+		{Mode: core.ModeNormal, Description: "delete a line", Keys: "dd", Categories: []string{"editing"}},
+		{Mode: core.ModeNormal, Description: "move the line down", Keys: "<A-j>", Categories: []string{"editing"}},
+	}
+	menu := NewSetup(deck, rand.NewPCG(1, 2), activity, core.FirstSideDescription, core.LayoutFlat, nil, nil).
+		WithAnswer(answer, nil)
+	return send(menu, "j", "j", "j", "j").(SetupModel)
+}
+
+const flipNote = "flip in this terminal"
+
+func TestTheMenuSaysHowManyCardsWillFlipWhenAnswerIsTypeAndTheTerminalLacksTheProtocol(t *testing.T) {
+	for _, activity := range drillingActivities {
+		classic := running(fallbackMenu(activity, core.AnswerType), tea.WindowSizeMsg{Width: 120, Height: 40}, silence)
+
+		if row := answerRow(t, classic.screen); !strings.Contains(row, "2 cards will "+flipNote) {
+			t.Errorf("%s: the Answer row should say 2 cards will flip, got %q", activity, row)
+		}
+		if notes := strings.Count(classic.screen.View(), flipNote); notes != 1 {
+			t.Errorf("%s: the menu says %d times how many cards will flip, want one line", activity, notes)
+		}
+	}
+}
+
+func TestTheMenuSaysNothingOfFlippingWhereNoCardFallsBack(t *testing.T) {
+	silent := map[string]app{
+		"a terminal with the protocol": running(fallbackMenu(core.ActivityDeckRun, core.AnswerType), kittyAnswer),
+		"a terminal yet to answer":     running(fallbackMenu(core.ActivityDeckRun, core.AnswerType), tea.WindowSizeMsg{Width: 120, Height: 40}),
+		"Answer flip":                  running(fallbackMenu(core.ActivityDeckRun, core.AnswerFlip), silence),
+		"the Reference":                running(fallbackMenu(core.ActivityReference, core.AnswerType), silence),
+		"a Deck with no such card":     running(sampleMenu(core.ActivityDeckRun), silence),
+	}
+	for name, menu := range silent {
+		if strings.Contains(menu.screen.View(), flipNote) {
+			t.Errorf("%s: the menu should not say how many cards will flip:\n%s", name, menu.screen.View())
+		}
+	}
+}
+
+func TestTheMenusFlipCountFollowsTheAnswerRowAndTheTerminal(t *testing.T) {
+	menu := running(fallbackMenu(core.ActivityDeckRun, core.AnswerType), silence, key("k"), key("k"))
+	shows(t, menu.screen, flipNote)
+
+	flipping := after(menu, key("l"))
+	hides(t, flipping.screen, flipNote)
+
+	typing := after(flipping, key("l"))
+	shows(t, typing.screen, flipNote)
+
+	hides(t, after(typing, kittyAnswer).screen, flipNote)
+}
+
+func TestTheMenusFlipCountCoversTheCardsTheSelectedActivityWouldDrill(t *testing.T) {
+	withoutEditing := []tea.Msg{silence, key(" ")}
+
+	for _, activity := range []core.Activity{core.ActivityDeckRun, core.ActivityEndless} {
+		scoped := running(fallbackMenu(activity, core.AnswerType), withoutEditing...)
+		if row := answerRow(t, scoped.screen); !strings.Contains(row, "1 card will "+flipNote) {
+			t.Errorf("%s scoped to one category: the Answer row should say 1 card will flip, got %q", activity, row)
+		}
+	}
+
+	wholeDeck := running(fallbackMenu(core.ActivityDailyReview, core.AnswerType), withoutEditing...)
+	if row := answerRow(t, wholeDeck.screen); !strings.Contains(row, "2 cards will "+flipNote) {
+		t.Errorf("the Daily Review covers the whole Deck: the Answer row should say 2 cards will flip, got %q", row)
+	}
+
+	nothing := running(fallbackMenu(core.ActivityDeckRun, core.AnswerType), silence, key("a"))
+	shows(t, nothing.screen, "0 of 2 selected")
+	hides(t, nothing.screen, flipNote)
+}
+
+func TestATerminalThatSaysItHasNoKeyboardEnhancementsOnLacksTheProtocol(t *testing.T) {
+	refused := running(fallbackMenu(core.ActivityDeckRun, core.AnswerType), tea.KeyboardEnhancementsMsg{Flags: 0})
+
+	shows(t, refused.screen, "2 cards will "+flipNote)
+}
+
+func TestTheProgramGivesTheTerminalAMomentToAnswerBeforeTakingItToLackTheProtocol(t *testing.T) {
+	menu := newApp(fallbackMenu(core.ActivityDeckRun, core.AnswerType))
+	hides(t, menu.screen, flipNote)
+
+	wait := menu.Init()
+	if wait == nil {
+		t.Fatal("the program should wait for the terminal's answer")
+	}
+	silent := after(menu, wait())
+	shows(t, silent.screen, "2 cards will "+flipNote)
+
+	answeredLate := after(silent, kittyAnswer)
+	hides(t, answeredLate.screen, flipNote)
+}
+
+func TestTheMenuStillSaysHowManyCardsWillFlipOnTheWayBackFromADrill(t *testing.T) {
+	back := running(fallbackMenu(core.ActivityDeckRun, core.AnswerType), silence, key("enter"), key("esc"), key("esc"))
+
+	if _, ok := back.screen.(SetupModel); !ok {
+		t.Fatalf("setup: esc from the drill gave %T, want the menu", back.screen)
+	}
+	shows(t, back.screen, "2 cards will "+flipNote)
 }

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"os"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -23,15 +24,26 @@ type Screen interface {
 type app struct {
 	screen Screen
 
-	// terminal is what the terminal can report of a key press. It stays
-	// classic until the terminal says it has the kitty keyboard protocol,
-	// which a terminal without the protocol never does.
+	// terminal is what the terminal can report of a key press. A terminal
+	// with the kitty keyboard protocol says so a moment after the first
+	// screen is up; one without it says nothing at all.
 	terminal core.Terminal
+	// terminalKnown is whether the terminal has answered or has had its time
+	// to. Until then it may yet turn out to have the protocol.
+	terminalKnown bool
 }
 
+// terminalAnswerWait is how long a terminal gets to say it has the kitty
+// keyboard protocol before its silence is taken to mean it lacks it.
+const terminalAnswerWait = 200 * time.Millisecond
+
+// terminalSilentMsg says terminalAnswerWait is over.
+type terminalSilentMsg struct{}
+
 // terminalScreen is a Screen that goes by what the terminal can report of a
-// key press. The app tells whichever one is current, so a screen opened
-// later in the session, or built before the terminal answered, knows too.
+// key press. The app tells whichever one is current once the terminal is
+// known, so a screen opened later in the session, or built before the
+// terminal answered, knows too.
 type terminalScreen interface {
 	Screen
 	inTerminal(core.Terminal) Screen
@@ -48,18 +60,24 @@ func Run(first Screen) error {
 
 func newApp(first Screen) app { return app{screen: first} }
 
-func (a app) Init() tea.Cmd { return nil }
+func (a app) Init() tea.Cmd {
+	return tea.Tick(terminalAnswerWait, func(time.Time) tea.Msg { return terminalSilentMsg{} })
+}
 
 func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if msg, ok := msg.(tea.KeyboardEnhancementsMsg); ok {
+	switch msg := msg.(type) {
+	case tea.KeyboardEnhancementsMsg:
+		a.terminalKnown = true
 		a.terminal = core.TerminalClassic
 		if msg.SupportsKeyDisambiguation() {
 			a.terminal = core.TerminalKitty
 		}
+	case terminalSilentMsg:
+		a.terminalKnown = true
 	}
 	var cmd tea.Cmd
 	a.screen, cmd = a.screen.Update(msg)
-	if screen, ok := a.screen.(terminalScreen); ok {
+	if screen, ok := a.screen.(terminalScreen); ok && a.terminalKnown {
 		a.screen = screen.inTerminal(a.terminal)
 	}
 	return a, cmd

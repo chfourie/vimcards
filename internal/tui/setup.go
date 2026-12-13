@@ -54,6 +54,9 @@ type SetupModel struct {
 
 	answer   core.Answer
 	onAnswer func(answer core.Answer)
+	// terminal is what the terminal can report of a key press, once known.
+	terminal      core.Terminal
+	terminalKnown bool
 
 	dailyIO     DailyReviewIO
 	ration      int
@@ -120,6 +123,11 @@ func NewSetup(deck core.Deck, src rand.Source, activity core.Activity, first cor
 // persisting it.
 func (m SetupModel) WithAnswer(answer core.Answer, onAnswer func(core.Answer)) SetupModel {
 	m.answer, m.onAnswer = answer, onAnswer
+	return m
+}
+
+func (m SetupModel) inTerminal(terminal core.Terminal) Screen {
+	m.terminal, m.terminalKnown = terminal, true
 	return m
 }
 
@@ -452,20 +460,20 @@ func (m SetupModel) allSelected() bool {
 	return true
 }
 
-// inScopeCards counts the cards the current selection would drill.
-func (m SetupModel) inScopeCards() int {
+// inScope is the cards the current selection would drill.
+func (m SetupModel) inScope() core.Deck {
 	if m.allSelected() {
-		return len(m.deck)
+		return m.deck
 	}
 	scope := m.scope()
 	if len(scope) == 0 {
-		return 0
+		return nil
 	}
 	scoped, err := core.Scope(m.deck, scope)
 	if err != nil {
-		return 0
+		return nil
 	}
-	return len(scoped)
+	return scoped
 }
 
 func (m SetupModel) View() string {
@@ -542,7 +550,35 @@ func (m SetupModel) answerRow() string {
 	if !m.activity.UsesAnswer() {
 		return m.unusedFieldRow(answerItem, "Answer", unusedChoices(answerOptions))
 	}
-	return m.fieldRow(answerItem, "Answer", choices(answerOptions, m.answer))
+	return m.fieldRow(answerItem, "Answer", choices(answerOptions, m.answer)) + m.flipNote()
+}
+
+// flipNote says how many of the cards the selected Activity would drill
+// fall back to flipping, where the Answer is type and the terminal is known
+// to lack the kitty keyboard protocol. It says nothing where no card falls
+// back.
+func (m SetupModel) flipNote() string {
+	if m.answer != core.AnswerType || !m.terminalKnown || m.terminal == core.TerminalKitty {
+		return ""
+	}
+	cards := " cards"
+	flip := core.CardsThatFlip(m.cardsToDrill(), m.terminal)
+	switch flip {
+	case 0:
+		return ""
+	case 1:
+		cards = " card"
+	}
+	return dimStyle.Render("   (" + itoa(flip) + cards + " will flip in this terminal)")
+}
+
+// cardsToDrill is the cards the selected Activity would cover: the whole
+// Deck for the Daily Review, the cards in Scope for a drill.
+func (m SetupModel) cardsToDrill() core.Deck {
+	if !m.activity.UsesScope() {
+		return m.deck
+	}
+	return m.inScope()
 }
 
 // unusedFieldRow renders a choice field the selected Activity does not use:
@@ -614,7 +650,7 @@ func (m SetupModel) categoriesHeader() string {
 		return "  " + dimFieldLabel.Render("Categories") + m.gaugeLine()
 	}
 	summary := itoa(selected) + " of " + itoa(len(m.cats)) + " selected  ·  " +
-		itoa(m.inScopeCards()) + " cards in scope"
+		itoa(len(m.inScope())) + " cards in scope"
 	style := dimStyle
 	if selected == 0 {
 		style = noticeStyle

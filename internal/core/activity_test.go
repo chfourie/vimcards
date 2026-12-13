@@ -66,3 +66,16 @@ func TestTheActivitiesThatDrillUseTheAnswerSetting(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyTheDrillsDealTheChosenFirstSide(t *testing.T) {
+	for _, chosen := range []FirstSide{FirstSideDescription, FirstSideKeys, FirstSideRandom} {
+		for _, drill := range []Activity{ActivityDeckRun, ActivityEndless} {
+			if got := drill.DealsFirst(chosen); got != chosen {
+				t.Errorf("%s with First side %s deals %s first, want the chosen side", drill, chosen, got)
+			}
+		}
+		if got := ActivityDailyReview.DealsFirst(chosen); got != FirstSideDescription {
+			t.Errorf("the Daily Review with First side %s deals %s first, want description as always", chosen, got)
+		}
+	}
+}

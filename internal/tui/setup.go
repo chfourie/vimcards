@@ -553,16 +553,15 @@ func (m SetupModel) answerRow() string {
 	return m.fieldRow(answerItem, "Answer", choices(answerOptions, m.answer)) + m.flipNote()
 }
 
-// flipNote says how many of the cards the selected Activity would drill
-// fall back to flipping, where the Answer is type and the terminal is known
-// to lack the kitty keyboard protocol. It says nothing where no card falls
-// back.
+// flipNote passes on core's warning of how many of the cards the selected
+// Activity would drill will flip, once the terminal has had its time to
+// answer.
 func (m SetupModel) flipNote() string {
-	if m.answer != core.AnswerType || !m.terminalKnown || m.terminal == core.TerminalKitty {
+	if !m.terminalKnown {
 		return ""
 	}
 	cards := " cards"
-	flip := core.CardsThatFlip(m.cardsToDrill(), m.terminal)
+	flip := core.FlipWarning(m.cardsToDrill(), m.answer, m.activity.DealsFirst(m.first), m.terminal)
 	switch flip {
 	case 0:
 		return ""

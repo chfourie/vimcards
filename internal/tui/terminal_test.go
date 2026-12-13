@@ -189,6 +189,53 @@ func fallbackMenu(activity core.Activity, answer core.Answer) SetupModel {
 
 const flipNote = "flip in this terminal"
 
+// dealing is fallbackMenu with the First side row moved on from description
+// to first.
+func dealing(menu SetupModel, first core.FirstSide) Screen {
+	toFirstSideRow := []string{"k", "k", "k"}
+	switch first {
+	case core.FirstSideKeys:
+		return send(menu, append(toFirstSideRow, "l")...)
+	case core.FirstSideRandom:
+		return send(menu, append(toFirstSideRow, "l", "l")...)
+	}
+	return menu
+}
+
+func TestTheMenusFlipCountGoesByTheSideTheSelectedActivityDealsFirst(t *testing.T) {
+	for _, activity := range []core.Activity{core.ActivityDeckRun, core.ActivityEndless} {
+		keysFirst := running(dealing(fallbackMenu(activity, core.AnswerType), core.FirstSideKeys), silence)
+		if row := answerRow(t, keysFirst.screen); strings.Contains(row, flipNote) {
+			t.Errorf("%s keys side first types no card, so none falls back, got %q", activity, row)
+		}
+
+		random := running(dealing(fallbackMenu(activity, core.AnswerType), core.FirstSideRandom), silence)
+		if row := answerRow(t, random.screen); !strings.Contains(row, "2 cards will "+flipNote) {
+			t.Errorf("%s with a random First side: the Answer row should say 2 cards will flip, got %q", activity, row)
+		}
+	}
+
+	review := running(dealing(fallbackMenu(core.ActivityDailyReview, core.AnswerType), core.FirstSideKeys), silence)
+	if row := answerRow(t, review.screen); !strings.Contains(row, "2 cards will "+flipNote) {
+		t.Errorf("the Daily Review always deals description side first: the Answer row should say 2 cards will flip, got %q", row)
+	}
+}
+
+func TestTheMenusFlipCountIncludesTheCardsNoTerminalCanType(t *testing.T) {
+	deck := core.Deck{
+		{Mode: core.ModeNormal, Description: "delete a line", Keys: "dd"},
+		{Mode: core.ModeNormal, Description: "interrupt", Keys: "<C-c>"},
+		jumpForward,
+	}
+	menu := NewSetup(deck, rand.NewPCG(1, 2), core.ActivityDeckRun, core.FirstSideDescription, core.LayoutFlat, nil, nil)
+
+	classic := running(menu, silence)
+	if row := answerRow(t, classic.screen); !strings.Contains(row, "2 cards will "+flipNote) {
+		t.Errorf("a terminal without the protocol flips <C-c> and <C-i>: the Answer row should say 2 cards will flip, got %q", row)
+	}
+	hides(t, running(menu, kittyAnswer).screen, flipNote)
+}
+
 func TestTheMenuSaysHowManyCardsWillFlipWhenAnswerIsTypeAndTheTerminalLacksTheProtocol(t *testing.T) {
 	for _, activity := range drillingActivities {
 		classic := running(fallbackMenu(activity, core.AnswerType), tea.WindowSizeMsg{Width: 120, Height: 40}, silence)

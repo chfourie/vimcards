@@ -16,14 +16,14 @@ type progress struct {
 	repeating bool
 }
 
-// newMatcher starts a Typed answer to card in terminal. It reports false
-// when the card cannot be answered by typing there: its canonical
-// combination cannot be read as keys to press, or has a key the terminal
-// does not report. An Alternate that cannot be typed is not matched.
-func newMatcher(card Card, terminal Terminal) (m *matcher, typeable bool) {
+// newMatcher starts a Typed answer to card in terminal. It returns nil when
+// the card cannot be answered by typing there: its canonical combination
+// cannot be read as keys to press, or has a key the terminal does not
+// report. An Alternate that cannot be typed is not matched.
+func newMatcher(card Card, terminal Terminal) *matcher {
 	canonical, ok := terminal.typeable(card.Keys)
 	if !ok {
-		return nil, false
+		return nil
 	}
 	fitting := []progress{{remaining: canonical}}
 	for _, alternate := range card.Alternates {
@@ -31,7 +31,7 @@ func newMatcher(card Card, terminal Terminal) (m *matcher, typeable bool) {
 			fitting = append(fitting, progress{remaining: steps})
 		}
 	}
-	return &matcher{fitting: fitting}, true
+	return &matcher{fitting: fitting}
 }
 
 // press takes typed, one key press in card notation, as the next key of the

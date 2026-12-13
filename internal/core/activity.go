@@ -36,6 +36,16 @@ func (a Activity) UsesFirstSide() bool {
 	return a == ActivityDeckRun || a == ActivityEndless
 }
 
+// DealsFirst is the First side the Activity deals its cards on: chosen where
+// the Activity uses the setting, and the description side otherwise, as the
+// Daily Review always deals it.
+func (a Activity) DealsFirst(chosen FirstSide) FirstSide {
+	if a.UsesFirstSide() {
+		return chosen
+	}
+	return FirstSideDescription
+}
+
 // UsesAnswer reports whether the Activity has cards to answer, by typing or
 // by flipping: every Activity but the Reference.
 func (a Activity) UsesAnswer() bool { return a != ActivityReference }

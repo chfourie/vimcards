@@ -56,7 +56,7 @@ type showing struct {
 func (t *typedAnswering) show(card Card, side Side) {
 	t.showNothing()
 	t.shown = &showing{card: card, side: side}
-	t.matcher, _ = t.setting.matcherFor(card, side, t.terminal)
+	t.matcher = t.setting.matcherFor(card, side, t.terminal)
 }
 
 // showNothing ends the answer to the last card of a drill that has no card

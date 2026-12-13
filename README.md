@@ -139,8 +139,10 @@ are:
 
 In the shipped Packs that comes to five cards. When Answer is `type` and the
 terminal lacks the protocol, the Answer row says how many cards of the
-selected Activity will flip. An Alternate that needs the protocol is not
-accepted there; the card is still typed by its other combinations.
+selected Activity will flip when they show their description side. It says
+nothing when First side is `keys`, where no card is typed anyway. An Alternate
+that needs the protocol is not accepted there; the card is still typed by its
+other combinations.
 
 Some cards are flipped in every terminal: one whose combination contains
 `<C-c>`, which is the pause key, or a Command-key chord, which the operating

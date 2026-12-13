@@ -339,8 +339,10 @@ func TestTheTerminalDecidesWhichCardsOfADailyReviewAndItsPracticeRoundAreTyped(t
 	}
 }
 
-func TestCoreCountsTheCardsOfADeckThatFlipInATerminal(t *testing.T) {
-	deck := Deck{
+// flippingDeck is a Deck of eleven cards: three whose keys need the kitty
+// keyboard protocol and three no terminal can type.
+func flippingDeck() Deck {
+	return Deck{
 		normal("dd"),
 		normal("<C-w>s"),
 		normal("f{char}"),
@@ -353,15 +355,62 @@ func TestCoreCountsTheCardsOfADeckThatFlipInATerminal(t *testing.T) {
 		normal("<D-s>"),
 		normal("<Plug>(surround)"),
 	}
+}
 
-	if got, want := CardsThatFlip(deck, TerminalClassic), 6; got != want {
+func TestCoreCountsTheCardsOfADeckThatFlipInATerminal(t *testing.T) {
+	deck := flippingDeck()
+
+	if got, want := CardsThatFlip(deck, AnswerType, FirstSideDescription, TerminalClassic), 6; got != want {
 		t.Errorf("%d cards flip in %v, want %d: the three that need the protocol and the three no terminal can type", got, TerminalClassic, want)
 	}
-	if got, want := CardsThatFlip(deck, TerminalKitty), 3; got != want {
+	if got, want := CardsThatFlip(deck, AnswerType, FirstSideDescription, TerminalKitty), 3; got != want {
 		t.Errorf("%d cards flip in %v, want %d: the three no terminal can type", got, TerminalKitty, want)
 	}
-	if got := CardsThatFlip(Deck{}, TerminalClassic); got != 0 {
+	if got := CardsThatFlip(Deck{}, AnswerType, FirstSideDescription, TerminalClassic); got != 0 {
 		t.Errorf("%d cards of an empty Deck flip, want 0", got)
+	}
+}
+
+func TestTheCardsThatFlipAreTheOnesShownDescriptionFirstThatCannotBeTyped(t *testing.T) {
+	deck := flippingDeck()
+	cases := []struct {
+		answer Answer
+		first  FirstSide
+		want   int
+		why    string
+	}{
+		{AnswerType, FirstSideDescription, 6, "every card shows its description side first"},
+		{AnswerType, FirstSideRandom, 6, "each of them flips whenever it comes up description side first"},
+		{AnswerType, FirstSideKeys, 0, "no card is typed keys side first, so none falls back"},
+		{AnswerFlip, FirstSideDescription, 0, "no card is typed, so none falls back"},
+		{AnswerFlip, FirstSideRandom, 0, "no card is typed, so none falls back"},
+	}
+	for _, tc := range cases {
+		if got := CardsThatFlip(deck, tc.answer, tc.first, TerminalClassic); got != tc.want {
+			t.Errorf("Answer %s, First side %s: %d cards flip in %v, want %d: %s", tc.answer, tc.first, got, TerminalClassic, tc.want, tc.why)
+		}
+	}
+}
+
+func TestTheUserIsWarnedOfCardsThatFlipOnlyWhereTheTerminalLacksTheProtocol(t *testing.T) {
+	deck := flippingDeck()
+	cases := []struct {
+		answer   Answer
+		first    FirstSide
+		terminal Terminal
+		want     int
+	}{
+		{AnswerType, FirstSideDescription, TerminalClassic, 6},
+		{AnswerType, FirstSideRandom, TerminalClassic, 6},
+		{AnswerType, FirstSideKeys, TerminalClassic, 0},
+		{AnswerFlip, FirstSideDescription, TerminalClassic, 0},
+		{AnswerType, FirstSideDescription, TerminalKitty, 0},
+		{AnswerType, FirstSideRandom, TerminalKitty, 0},
+	}
+	for _, tc := range cases {
+		if got := FlipWarning(deck, tc.answer, tc.first, tc.terminal); got != tc.want {
+			t.Errorf("Answer %s, First side %s in %v: the user is warned of %d cards, want %d", tc.answer, tc.first, tc.terminal, got, tc.want)
+		}
 	}
 }
 
@@ -379,7 +428,7 @@ func TestTheCountOfCardsThatFlipIsTheNumberADrillFlips(t *testing.T) {
 			run.Flip()
 			run.Grade(true)
 		}
-		if got := CardsThatFlip(deck, terminal); got != flipped {
+		if got := CardsThatFlip(deck, AnswerType, FirstSideDescription, terminal); got != flipped {
 			t.Errorf("core counts %d cards that flip in %v, but a Deck Run flipped %d", got, terminal, flipped)
 		}
 	}

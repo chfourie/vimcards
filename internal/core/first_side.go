@@ -47,21 +47,37 @@ func (s Side) other() Side {
 	return SideKeys
 }
 
+// fixed is the one Side this First side deals every card on, with ok=false
+// for random, which has none.
+func (f FirstSide) fixed() (side Side, ok bool) {
+	switch f {
+	case FirstSideRandom:
+		return "", false
+	case FirstSideKeys:
+		return SideKeys, true
+	default:
+		return SideDescription, true
+	}
+}
+
+// deals reports whether a drill with this First side ever deals a card on
+// side.
+func (f FirstSide) deals(side Side) bool {
+	fixed, ok := f.fixed()
+	return !ok || fixed == side
+}
+
 // resolve decides the concrete Side to present next per this FirstSide
 // setting: fixed to description or keys, or drawn fresh from rng each time
 // it is called when random. Shared by DeckRun and EndlessRun so every card
 // presentation, including re-queues and endless draws, is resolved the same
 // way.
 func (f FirstSide) resolve(rng *rand.Rand) Side {
-	switch f {
-	case FirstSideKeys:
-		return SideKeys
-	case FirstSideRandom:
-		if rng.IntN(2) == 0 {
-			return SideDescription
-		}
-		return SideKeys
-	default:
+	if side, ok := f.fixed(); ok {
+		return side
+	}
+	if rng.IntN(2) == 0 {
 		return SideDescription
 	}
+	return SideKeys
 }

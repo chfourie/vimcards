@@ -56,7 +56,7 @@ func TestADailyReviewCardIsAnsweredOnTheTypingScreenThenShownOnTheAnswerScreen(t
 
 	next := send(answer, " ").(DailyReviewModel)
 	shows(t, next, "card 1", "type the keys", "2 remaining")
-	if !onTypingScreen(next.review) {
+	if !next.review.AwaitsKeys() {
 		t.Error("moving on should deal the next card for a Typed answer")
 	}
 }
@@ -118,7 +118,7 @@ func TestADailyReviewCardThatCannotBeTypedStillFlipsAndIsSelfGraded(t *testing.T
 		t.Errorf("after y, %d saves left the flipped card at %+v, want one save with it in Box 2", saved.saves, got)
 	}
 	shows(t, next, "Find files", "type the keys")
-	if !onTypingScreen(next.review) {
+	if !next.review.AwaitsKeys() {
 		t.Error("the next card can be typed and should be answered by typing")
 	}
 }
@@ -178,7 +178,7 @@ func TestAPracticeRoundIsAnsweredOnTheTypingScreenThenShownOnTheAnswerScreen(t *
 
 	requeued := send(missed, " ").(Model)
 	shows(t, requeued, "1 re-queued", "type the keys")
-	if !onTypingScreen(requeued.run) {
+	if !requeued.run.AwaitsKeys() {
 		t.Error("moving on should deal the next practice card for a Typed answer")
 	}
 	if *saves != 0 {
@@ -213,7 +213,7 @@ func TestAnEndlessModeCardIsAnsweredOnTheTypingScreenThenShownOnTheAnswerScreen(
 		next := send(missedIt, moveOn).(EndlessModel)
 		shows(t, next, "Find files", "type the keys")
 		hides(t, next, "missed it", "<leader>ff")
-		if !onTypingScreen(next.run) {
+		if !next.run.AwaitsKeys() {
 			t.Errorf("%s on the answer screen should deal the next card for a Typed answer", moveOn)
 		}
 	}

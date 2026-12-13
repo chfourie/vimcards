@@ -71,7 +71,7 @@ func (m DailyReviewModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		if m.review.Done() {
 			return m.updateTodaysKeys(controlKey(msg))
 		}
-		if onTypingScreen(m.review) {
+		if m.review.AwaitsKeys() {
 			return m.typeKey(msg)
 		}
 		switch controlKey(msg) {
@@ -82,7 +82,7 @@ func (m DailyReviewModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case "?":
 			m.showHelp = true
 		case "space", "enter":
-			if onAnswerScreen(m.review) {
+			if m.review.ShowsOutcome() {
 				m.review.Next()
 			} else {
 				m.review.Flip()
@@ -107,7 +107,7 @@ func (m *DailyReviewModel) grade(gotIt bool) {
 // as the Typed answer is got or missed.
 func (m DailyReviewModel) typeKey(msg tea.KeyPressMsg) (Screen, tea.Cmd) {
 	next, cmd := typingScreenKey(m, m.review, msg)
-	if !onAnswerScreen(m.review) {
+	if !m.review.ShowsOutcome() {
 		return next, cmd
 	}
 	m.saveErr = m.save(m.review.Progress())

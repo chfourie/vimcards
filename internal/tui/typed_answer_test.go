@@ -67,7 +67,7 @@ func TestOnTheTypingScreenTheControlKeysAreAnswerInput(t *testing.T) {
 			continue
 		}
 		if k == " " {
-			if !onTypingScreen(m.run) || len(m.run.TypedAnswer().Typed) != 1 {
+			if !m.run.AwaitsKeys() || len(m.run.TypedAnswer().Typed) != 1 {
 				t.Errorf("space is the first key of <leader>ff: want the answer still pending with one key typed")
 			}
 		} else if got := m.run.TypedAnswer().Outcome; got != core.OutcomeMissedIt {
@@ -103,7 +103,7 @@ func TestSpaceOrEnterMovesOnFromTheAnswerScreen(t *testing.T) {
 
 		missedIt := send(typedDeckRun(findFiles), "x", k).(Model)
 		shows(t, missedIt, "Find files", "1 re-queued")
-		if !onTypingScreen(missedIt.run) {
+		if !missedIt.run.AwaitsKeys() {
 			t.Errorf("%s after a miss should deal the re-queued card for another Typed answer", k)
 		}
 	}
@@ -126,7 +126,7 @@ func TestTheAnswerScreenKeepsTheDrillControls(t *testing.T) {
 	}
 	for _, k := range []string{"y", "n", "z"} {
 		m := press(answerScreen(), k).screen.(Model)
-		if !onAnswerScreen(m.run) || m.run.Requeued() != 0 {
+		if !m.run.ShowsOutcome() || m.run.Requeued() != 0 {
 			t.Errorf("%s on the answer screen should do nothing", k)
 		}
 	}

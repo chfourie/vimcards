@@ -42,7 +42,7 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			}
 			return m, nil
 		}
-		if onTypingScreen(m.run) {
+		if m.run.AwaitsKeys() {
 			return typingScreenKey(m, m.run, msg)
 		}
 		switch controlKey(msg) {
@@ -53,7 +53,7 @@ func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case "?":
 			m.showHelp = true
 		case "space", "enter":
-			if m.run.Flipped() || onAnswerScreen(m.run) {
+			if m.run.Flipped() || m.run.ShowsOutcome() {
 				m.run.Advance()
 			} else {
 				m.run.Flip()

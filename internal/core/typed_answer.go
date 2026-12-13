@@ -117,6 +117,17 @@ func (t *typedAnswering) visible(dealt Side) Side {
 // otherwise it is flipped and Self-graded.
 func (t *typedAnswering) AnsweredByTyping() bool { return t.matcher != nil }
 
+// AwaitsKeys reports whether a Typed answer to the current card is pending,
+// so that every key press is answer input.
+func (t *typedAnswering) AwaitsKeys() bool {
+	return t.AnsweredByTyping() && t.answer.Outcome == OutcomePending
+}
+
+// ShowsOutcome reports whether the Typed answer to the current card has
+// reached its outcome, which stays on show with the keys side until the
+// drill moves on.
+func (t *typedAnswering) ShowsOutcome() bool { return t.answer.Outcome != OutcomePending }
+
 // TakesTypedAnswers reports whether the drill takes Typed answers at all,
 // whatever the current card.
 func (t *typedAnswering) TakesTypedAnswers() bool { return t.setting == AnswerType }

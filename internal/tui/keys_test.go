@@ -229,11 +229,11 @@ func spaceOrEnterCases(t *testing.T) []controlCase {
 		}},
 		{"a Deck Run's answer screen", func() Screen { return answered(deckRun()) }, "moves on to the next card", func(o outcome) bool {
 			run := o.screen.(Model).run
-			return run.Requeued() == 1 && onTypingScreen(run)
+			return run.Requeued() == 1 && run.AwaitsKeys()
 		}},
 		{"a finished Deck Run", func() Screen { return typedThrough(t, deckRun()) }, "returns to the menu", outcome.showsMenu},
 		{"a Deck Run's help", func() Screen { return send(answered(deckRun()), "?") }, "closes help", func(o outcome) bool {
-			return !o.showsHelp() && onAnswerScreen(o.screen.(Model).run)
+			return !o.showsHelp() && o.screen.(Model).run.ShowsOutcome()
 		}},
 		{"keys-first Endless Mode", keysFirstEndless, "flips the card", func(o outcome) bool {
 			return o.screen.(EndlessModel).run.Flipped()
@@ -242,17 +242,17 @@ func spaceOrEnterCases(t *testing.T) []controlCase {
 			return !o.screen.(EndlessModel).run.Flipped()
 		}},
 		{"Endless Mode's answer screen", func() Screen { return answered(endless()) }, "deals the next card", func(o outcome) bool {
-			return onTypingScreen(o.screen.(EndlessModel).run)
+			return o.screen.(EndlessModel).run.AwaitsKeys()
 		}},
 		{"Endless Mode's help", func() Screen { return send(answered(endless()), "?") }, "closes help", func(o outcome) bool {
-			return !o.showsHelp() && onAnswerScreen(o.screen.(EndlessModel).run)
+			return !o.showsHelp() && o.screen.(EndlessModel).run.ShowsOutcome()
 		}},
 		{"a Daily Review's answer screen", func() Screen { return answered(dailyReviewCard(nil)) }, "moves on to the next card", func(o outcome) bool {
 			review := o.screen.(DailyReviewModel).review
-			return review.Requeued() == 1 && onTypingScreen(review)
+			return review.Requeued() == 1 && review.AwaitsKeys()
 		}},
 		{"a Daily Review's help", func() Screen { return send(answered(dailyReviewCard(nil)), "?") }, "closes help", func(o outcome) bool {
-			return !o.showsHelp() && onAnswerScreen(o.screen.(DailyReviewModel).review)
+			return !o.showsHelp() && o.screen.(DailyReviewModel).review.ShowsOutcome()
 		}},
 		{"a paused Typed answer's help", func() Screen { return send(deckRun(), "ctrl+c", "?") }, "closes help", func(o outcome) bool {
 			_, paused := o.screen.(pauseScreen)
@@ -274,7 +274,7 @@ func TestCtrlMIsEnterOnEveryScreen(t *testing.T) {
 		}},
 		{"a paused Typed answer", func() Screen { return send(menuOf(core.ActivityDeckRun), "enter", "ctrl+c") }, "resumes the card", func(o outcome) bool {
 			m, ok := o.screen.(Model)
-			return ok && onTypingScreen(m.run)
+			return ok && m.run.AwaitsKeys()
 		}},
 		{"Today's keys from the menu", func() Screen {
 			m, _ := todaysKeysScreen(t, menuOf(core.ActivityDailyReview))

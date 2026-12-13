@@ -28,7 +28,7 @@ func TestPausingADailyReviewGradesNothingAndLeavesProgressUnchanged(t *testing.T
 
 	for _, k := range []string{"enter", "ctrl+m"} {
 		resumed, ok := send(paused.screen, k).(DailyReviewModel)
-		if !ok || !onTypingScreen(resumed.review) || len(resumed.review.TypedAnswer().Typed) != 1 {
+		if !ok || !resumed.review.AwaitsKeys() || len(resumed.review.TypedAnswer().Typed) != 1 {
 			t.Fatalf("%s on the pause screen should resume the card with the typed key kept", k)
 		}
 		shows(t, resumed, "card 0", "ctrl+c")
@@ -84,7 +84,7 @@ func TestFOnThePauseScreenFlipsADailyReviewCardToBeSelfGraded(t *testing.T) {
 	if got := saved.last[k0]; saved.saves != 1 || got.Box != 1 || missedIt.review.Requeued() != 1 {
 		t.Errorf("n on the flipped card: %d saves left k0 at %+v, want one save with k0 in Box 1 and the card re-queued", saved.saves, got)
 	}
-	if !onTypingScreen(missedIt.review) {
+	if !missedIt.review.AwaitsKeys() {
 		t.Error("the next card should be answered by typing")
 	}
 }
@@ -133,7 +133,7 @@ func TestFOnThePauseScreenFlipsAPracticeCardToBeSelfGradedWithProgressUntouched(
 	}
 
 	missedIt := send(flipped, "n").(Model)
-	if missedIt.run.Requeued() != 1 || !onTypingScreen(missedIt.run) || *saves != 0 {
+	if missedIt.run.Requeued() != 1 || !missedIt.run.AwaitsKeys() || *saves != 0 {
 		t.Error("n should re-queue the flipped practice card and save no Progress")
 	}
 }
@@ -150,7 +150,7 @@ func TestPausingEndlessModeResumesFlipsOrLeaves(t *testing.T) {
 	shows(t, paused.screen, "paused")
 
 	resumed, ok := send(paused.screen, "enter").(EndlessModel)
-	if !ok || !onTypingScreen(resumed.run) {
+	if !ok || !resumed.run.AwaitsKeys() {
 		t.Fatal("enter on the pause screen should resume the typing screen")
 	}
 	shows(t, resumed, "Find files", "<Space>f", "ctrl+c")
@@ -164,7 +164,7 @@ func TestPausingEndlessModeResumesFlipsOrLeaves(t *testing.T) {
 	}
 	shows(t, flipped, "<leader>ff", "next card")
 	hides(t, flipped, "you typed", "got it", "missed it")
-	if next := send(flipped, " ").(EndlessModel); !onTypingScreen(next.run) {
+	if next := send(flipped, " ").(EndlessModel); !next.run.AwaitsKeys() {
 		t.Error("space on the flipped card should deal the next card for a Typed answer")
 	}
 

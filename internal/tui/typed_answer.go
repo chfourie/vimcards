@@ -12,21 +12,10 @@ import (
 // typedDrill is a drill whose current card may take a Typed answer. The
 // typing screen and the answer screen below draw any such drill.
 type typedDrill interface {
-	AnsweredByTyping() bool
+	AwaitsKeys() bool
+	ShowsOutcome() bool
 	TypedAnswer() core.TypedAnswer
 	TypeKey(key string) core.Outcome
-}
-
-// onTypingScreen reports whether drill is waiting for the keys of a Typed
-// answer. Every key press is then answer input, not a control.
-func onTypingScreen(drill typedDrill) bool {
-	return drill.AnsweredByTyping() && drill.TypedAnswer().Outcome == core.OutcomePending
-}
-
-// onAnswerScreen reports whether drill is showing how a Typed answer came
-// out, until the user moves on.
-func onAnswerScreen(drill typedDrill) bool {
-	return drill.AnsweredByTyping() && drill.TypedAnswer().Outcome != core.OutcomePending
 }
 
 // typingScreenKey handles a key press on the typing screen that screen is
@@ -48,9 +37,9 @@ func typingScreenKey(screen pausableScreen, drill pausableDrill, msg tea.KeyPres
 // leads to from the answer screen, empty when esc quits.
 func typedAnswerCard(drill typedDrill, card core.Card, backTo string) (face, hint string, typed bool) {
 	switch answer := drill.TypedAnswer(); {
-	case onTypingScreen(drill):
+	case drill.AwaitsKeys():
 		return typingFace(card, answer.Typed), typingHint(), true
-	case onAnswerScreen(drill):
+	case drill.ShowsOutcome():
 		return answerFace(card, answer), answerHint(backTo), true
 	default:
 		return "", "", false

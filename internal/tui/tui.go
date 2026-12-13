@@ -126,7 +126,7 @@ func (m Model) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			}
 			return m, nil
 		}
-		if onTypingScreen(m.run) {
+		if m.run.AwaitsKeys() {
 			return typingScreenKey(m, m.run, msg)
 		}
 		switch controlKey(msg) {
@@ -140,7 +140,7 @@ func (m Model) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			switch {
 			case m.run.Done():
 				return m.leave()
-			case onAnswerScreen(m.run):
+			case m.run.ShowsOutcome():
 				m.run.Next()
 			case !m.run.Flipped():
 				m.run.Flip()

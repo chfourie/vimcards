@@ -60,7 +60,7 @@ func TestEnterOnThePauseScreenResumesTheCardWithTheTypedKeysKept(t *testing.T) {
 		paused := send(typedDeckRun(findFiles), " ", "f", "ctrl+c")
 
 		resumed, ok := send(paused, k).(Model)
-		if !ok || !onTypingScreen(resumed.run) {
+		if !ok || !resumed.run.AwaitsKeys() {
 			t.Fatalf("%s on the pause screen should resume the typing screen", k)
 		}
 		shows(t, resumed, "Find files", "<Space>f")
@@ -87,7 +87,7 @@ func TestFOnThePauseScreenFlipsTheCardToBeSelfGraded(t *testing.T) {
 		t.Error("y should Self-grade the flipped card as got it")
 	}
 	missedIt := send(flipped(), "n").(Model)
-	if missedIt.run.Requeued() != 1 || !onTypingScreen(missedIt.run) {
+	if missedIt.run.Requeued() != 1 || !missedIt.run.AwaitsKeys() {
 		t.Error("n should re-queue the flipped card, to be answered by typing on its next showing")
 	}
 }

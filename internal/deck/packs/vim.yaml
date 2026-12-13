@@ -5,6 +5,16 @@
 # in keys use braces: {char}, {mark}, {reg}, {motion}, {pattern}, {cmd},
 # {count}, {file}. Special keys use angle-bracket notation: <C-w>, <Esc>,
 # <CR>, <Tab>.
+#
+# Every card has a Tier, which orders how the Daily Review introduces it:
+#   essential  needed to work a full day without leaving the editor: moving and
+#              editing with operators, motions and text objects; searching;
+#              undo and redo; yank and paste; visual selection; windows and
+#              buffers; saving and quitting.
+#   useful     worth knowing and reached for regularly, but a working day
+#              does not depend on it.
+#   rare       seldom reached for deliberately: most folding, tabs, obscure
+#              command-line commands, and case or number tricks.
 cards:
   # --- motions -------------------------------------------------------------
 
@@ -12,179 +22,214 @@ cards:
     description: Move the cursor one character to the left
     keys: 'h'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move the cursor one character to the right
     keys: 'l'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move the cursor one line down
     keys: 'j'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move the cursor one line up
     keys: 'k'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move forward to the start of the next word
     keys: 'w'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move forward to the start of the next WORD (whitespace-delimited)
     keys: 'W'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Move forward to the end of the current word
     keys: 'e'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move forward to the end of the current WORD (whitespace-delimited)
     keys: 'E'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Move backwards to the start of the previous word
     keys: 'b'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move backwards to the start of the previous WORD (whitespace-delimited)
     keys: 'B'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Move backwards to the end of the previous word
     keys: 'ge'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Jump to the very first character of the line
     keys: '0'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Jump to the first non-blank character of the line
     keys: '^'
     alternates: ['_']
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Jump to the end of the line
     keys: '$'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Jump to the last non-blank character of the line
     keys: 'g_'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Jump to the first line of the file
     keys: 'gg'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Jump to the last line of the file
     keys: 'G'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Jump to a specific line number
     keys: '{count}G'
     alternates: ['{count}gg', ':{count}']
     categories: [motions, operators & counts]
+    tier: essential
 
   - mode: normal
     description: Move to the next occurrence of a given character on the current line
     keys: 'f{char}'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move backwards to the previous occurrence of a given character on the current line
     keys: 'F{char}'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Move to just before the next occurrence of a given character on the current line
     keys: 't{char}'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Move backwards to just after the previous occurrence of a given character on the current line
     keys: 'T{char}'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Repeat the last character-find motion in the same direction
     keys: ';'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Repeat the last character-find motion in the opposite direction
     keys: ','
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Move backwards to the start of the previous paragraph or blank line
     keys: '{'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move forward to the next paragraph boundary or blank line
     keys: '}'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move backwards to the start of the previous sentence
     keys: '('
     categories: [motions]
+    tier: rare
 
   - mode: normal
     description: Move forward to the start of the next sentence
     keys: ')'
     categories: [motions]
+    tier: rare
 
   - mode: normal
     description: Jump to the matching bracket, parenthesis, or brace under or after the cursor
     keys: '%'
     categories: [motions]
+    tier: essential
 
   - mode: normal
     description: Move the cursor to the top line of the window
     keys: 'H'
     categories: [motions, scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Move the cursor to the middle line of the window
     keys: 'M'
     categories: [motions, scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Move the cursor to the bottom line of the window
     keys: 'L'
     categories: [motions, scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Move the cursor down one display line (useful on wrapped lines)
     keys: 'gj'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Move the cursor up one display line (useful on wrapped lines)
     keys: 'gk'
     categories: [motions]
+    tier: useful
 
   - mode: normal
     description: Move to the first non-blank character of the next line
     keys: '+'
     alternates: ['<CR>']
     categories: [motions]
+    tier: rare
 
   # --- scrolling & jumps ---------------------------------------------------
 
@@ -192,89 +237,106 @@ cards:
     description: Scroll down half a screen
     keys: '<C-d>'
     categories: [scrolling & jumps]
+    tier: essential
 
   - mode: normal
     description: Scroll up half a screen
     keys: '<C-u>'
     categories: [scrolling & jumps]
+    tier: essential
 
   - mode: normal
     description: Scroll forward one full screen
     keys: '<C-f>'
     alternates: ['<PageDown>']
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Scroll backwards one full screen
     keys: '<C-b>'
     alternates: ['<PageUp>']
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Scroll the view down one line without moving the cursor
     keys: '<C-e>'
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Scroll the view up one line without moving the cursor
     keys: '<C-y>'
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Redraw so the cursor line is centred in the window
     keys: 'zz'
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Redraw so the cursor line is at the top of the window
     keys: 'zt'
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Redraw so the cursor line is at the bottom of the window
     keys: 'zb'
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Jump back to the previous position in the jump list
     keys: '<C-o>'
     categories: [scrolling & jumps]
+    tier: essential
 
   - mode: normal
     description: Jump forward to the next position in the jump list
     keys: '<C-i>'
     alternates: ['<Tab>']
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Jump to the position of an older change in the change list
     keys: 'g;'
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Jump to the position of a newer change in the change list
     keys: 'g,'
     categories: [scrolling & jumps]
+    tier: rare
 
   - mode: normal
     description: Jump to the local definition of the identifier under the cursor
     keys: 'gd'
     categories: [scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Open the file whose name is under the cursor
     keys: 'gf'
     categories: [scrolling & jumps, buffers & files]
+    tier: useful
 
   - mode: normal
     description: Jump to the definition of the keyword under the cursor using the tag stack
     keys: '<C-]>'
     categories: [scrolling & jumps]
+    tier: rare
 
   - mode: normal
     description: Jump back up the tag stack to where you were before the last tag jump
     keys: '<C-t>'
     categories: [scrolling & jumps]
+    tier: rare
 
   # --- editing ---------------------------------------------------------------
 
@@ -283,116 +345,138 @@ cards:
     keys: 'x'
     alternates: ['dl']
     categories: [editing]
+    tier: essential
 
   - mode: normal
     description: Delete the character before the cursor
     keys: 'X'
     alternates: ['dh']
     categories: [editing]
+    tier: useful
 
   - mode: normal
     description: Delete the current line
     keys: 'dd'
     categories: [editing]
+    tier: essential
 
   - mode: normal
     description: Delete from the cursor to the end of the line
     keys: 'D'
     alternates: ['d$']
     categories: [editing]
+    tier: essential
 
   - mode: normal
     description: Replace the character under the cursor with a given character
     keys: 'r{char}'
     categories: [editing]
+    tier: essential
 
   - mode: normal
     description: Enter replace mode, overwriting characters as you type
     keys: 'R'
     categories: [editing, insert mode]
+    tier: useful
 
   - mode: normal
     description: Delete the character under the cursor and enter insert mode
     keys: 's'
     alternates: ['cl']
     categories: [editing, insert mode]
+    tier: useful
 
   - mode: normal
     description: Delete the whole line and enter insert mode on it
     keys: 'S'
     alternates: ['cc']
     categories: [editing, insert mode]
+    tier: useful
 
   - mode: normal
     description: Delete from the cursor to the end of the line and enter insert mode
     keys: 'C'
     alternates: ['c$']
     categories: [editing, insert mode]
+    tier: essential
 
   - mode: normal
     description: Yank the current line
     keys: 'yy'
     categories: [editing, registers & macros]
+    tier: essential
 
   - mode: normal
     description: Paste the last yanked or deleted text after the cursor
     keys: 'p'
     categories: [editing, registers & macros]
+    tier: essential
 
   - mode: normal
     description: Paste the last yanked or deleted text before the cursor
     keys: 'P'
     categories: [editing, registers & macros]
+    tier: essential
 
   - mode: normal
     description: Paste after the cursor, adjusting the indent to the current line
     keys: ']p'
     categories: [editing, indent & format]
+    tier: rare
 
   - mode: normal
     description: Join the line below onto the current line with a space
     keys: 'J'
     categories: [editing]
+    tier: essential
 
   - mode: normal
     description: Join the line below onto the current line without inserting a space
     keys: 'gJ'
     categories: [editing]
+    tier: rare
 
   - mode: normal
     description: Undo the last change
     keys: 'u'
     categories: [editing]
+    tier: essential
 
   - mode: normal
     description: Redo the last undone change
     keys: '<C-r>'
     categories: [editing]
+    tier: essential
 
   - mode: normal
     description: Undo all recent changes made on the last changed line
     keys: 'U'
     categories: [editing]
+    tier: rare
 
   - mode: normal
     description: Repeat the last change
     keys: '.'
     categories: [editing]
+    tier: essential
 
   - mode: normal
     description: Open a new line below the cursor and enter insert mode
     keys: 'o'
     categories: [insert mode, editing]
+    tier: essential
 
   - mode: normal
     description: Open a new line above the cursor and enter insert mode
     keys: 'O'
     categories: [insert mode, editing]
+    tier: essential
 
   - mode: normal
     description: Toggle the case of the character under the cursor and advance
     keys: '~'
     categories: [editing, case & numbers]
+    tier: useful
 
   # --- insert mode -----------------------------------------------------------
 
@@ -400,83 +484,99 @@ cards:
     description: Enter insert mode before the cursor
     keys: 'i'
     categories: [insert mode]
+    tier: essential
 
   - mode: normal
     description: Enter insert mode at the first non-blank character of the line
     keys: 'I'
     categories: [insert mode]
+    tier: essential
 
   - mode: normal
     description: Enter insert mode after the cursor
     keys: 'a'
     categories: [insert mode]
+    tier: essential
 
   - mode: normal
     description: Enter insert mode at the end of the line
     keys: 'A'
     categories: [insert mode]
+    tier: essential
 
   - mode: normal
     description: Enter insert mode at the position where insert mode was last left
     keys: 'gi'
     categories: [insert mode, scrolling & jumps]
+    tier: useful
 
   - mode: insert
     description: Leave insert mode and return to normal mode
     keys: '<Esc>'
     alternates: ['<C-[>']
     categories: [insert mode]
+    tier: essential
 
   - mode: insert
     description: Delete the word before the cursor
     keys: '<C-w>'
     categories: [insert mode]
+    tier: useful
 
   - mode: insert
     description: Delete everything entered on the current line before the cursor
     keys: '<C-u>'
     categories: [insert mode]
+    tier: useful
 
   - mode: insert
     description: Delete the character before the cursor
     keys: '<C-h>'
     alternates: ['<BS>']
     categories: [insert mode]
+    tier: useful
 
   - mode: insert
     description: Execute a single normal-mode command, then return to insert mode
     keys: '<C-o>'
     categories: [insert mode]
+    tier: useful
 
   - mode: insert
     description: Insert the contents of a register at the cursor
     keys: '<C-r>{reg}'
     categories: [insert mode, registers & macros]
+    tier: useful
 
   - mode: insert
     description: Trigger keyword completion, or select the next completion match
     keys: '<C-n>'
     categories: [insert mode]
+    tier: useful
 
   - mode: insert
     description: Trigger keyword completion, or select the previous completion match
     keys: '<C-p>'
     categories: [insert mode]
+    tier: useful
 
   - mode: insert
     description: Trigger omni (smart, filetype-aware) completion
     keys: '<C-x><C-o>'
     categories: [insert mode]
+    tier: rare
 
   - mode: insert
     description: Indent the current line one level without leaving insert mode
     keys: '<C-t>'
     categories: [insert mode, indent & format]
+    tier: useful
 
   - mode: insert
     description: Unindent the current line one level without leaving insert mode
     keys: '<C-d>'
     categories: [insert mode, indent & format]
+    tier: useful
 
   # --- text objects ----------------------------------------------------------
 
@@ -484,107 +584,127 @@ cards:
     description: Target the word under the cursor, without surrounding whitespace
     keys: 'iw'
     categories: [text objects]
+    tier: essential
 
   - mode: operator-pending
     description: Target the word under the cursor, including surrounding whitespace
     keys: 'aw'
     categories: [text objects]
+    tier: essential
 
   - mode: operator-pending
     description: Target the WORD (whitespace-delimited) under the cursor, without surrounding whitespace
     keys: 'iW'
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the WORD (whitespace-delimited) under the cursor, including surrounding whitespace
     keys: 'aW'
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the current sentence, without trailing whitespace
     keys: 'is'
     categories: [text objects]
+    tier: rare
 
   - mode: operator-pending
     description: Target the current sentence, including trailing whitespace
     keys: 'as'
     categories: [text objects]
+    tier: rare
 
   - mode: operator-pending
     description: Target the current paragraph, without surrounding blank lines
     keys: 'ip'
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the current paragraph, including surrounding blank lines
     keys: 'ap'
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the text inside the surrounding double quotes
     keys: 'i"'
     categories: [text objects]
+    tier: essential
 
   - mode: operator-pending
     description: Target the surrounding double-quoted string, quotes included
     keys: 'a"'
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the text inside the surrounding single quotes
     keys: 'i'''
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the surrounding single-quoted string, quotes included
     keys: 'a'''
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the text inside the surrounding parentheses
     keys: 'i('
     alternates: ['i)', 'ib']
     categories: [text objects]
+    tier: essential
 
   - mode: operator-pending
     description: Target the surrounding parentheses block, parentheses included
     keys: 'a('
     alternates: ['a)', 'ab']
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the text inside the surrounding curly braces
     keys: 'i{'
     alternates: ['i}', 'iB']
     categories: [text objects]
+    tier: essential
 
   - mode: operator-pending
     description: Target the surrounding curly-brace block, braces included
     keys: 'a{'
     alternates: ['a}', 'aB']
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the text inside the surrounding square brackets
     keys: 'i['
     alternates: ['i]']
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the surrounding square-bracket block, brackets included
     keys: 'a['
     alternates: ['a]']
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the text inside the surrounding HTML/XML tag pair
     keys: 'it'
     categories: [text objects]
+    tier: useful
 
   - mode: operator-pending
     description: Target the surrounding HTML/XML tag block, tags included
     keys: 'at'
     categories: [text objects]
+    tier: useful
 
   # --- operators & counts ------------------------------------------------------
 
@@ -592,57 +712,68 @@ cards:
     description: Delete the text covered by a motion or text object
     keys: 'd{motion}'
     categories: [operators & counts, editing]
+    tier: essential
 
   - mode: normal
     description: Delete the text covered by a motion or text object and enter insert mode
     keys: 'c{motion}'
     categories: [operators & counts, editing, insert mode]
+    tier: essential
 
   - mode: normal
     description: Yank the text covered by a motion or text object
     keys: 'y{motion}'
     categories: [operators & counts, registers & macros]
+    tier: essential
 
   - mode: normal
     description: Indent the lines covered by a motion one level
     keys: '>{motion}'
     categories: [operators & counts, indent & format]
+    tier: useful
 
   - mode: normal
     description: Unindent the lines covered by a motion one level
     keys: '<{motion}'
     categories: [operators & counts, indent & format]
+    tier: useful
 
   - mode: normal
     description: Re-indent the lines covered by a motion
     keys: '={motion}'
     categories: [operators & counts, indent & format]
+    tier: useful
 
   - mode: normal
     description: Lowercase the text covered by a motion
     keys: 'gu{motion}'
     categories: [operators & counts, case & numbers]
+    tier: useful
 
   - mode: normal
     description: Uppercase the text covered by a motion
     keys: 'gU{motion}'
     categories: [operators & counts, case & numbers]
+    tier: useful
 
   - mode: normal
     description: Toggle the case of the text covered by a motion
     keys: 'g~{motion}'
     categories: [operators & counts, case & numbers]
+    tier: rare
 
   - mode: normal
     description: Reflow and hard-wrap the text covered by a motion to the text width
     keys: 'gq{motion}'
     categories: [operators & counts, indent & format]
+    tier: useful
 
   - mode: normal
     description: Delete the next three words
     keys: '3dw'
     alternates: ['d3w']
     categories: [operators & counts]
+    tier: useful
 
   # --- visual mode -------------------------------------------------------------
 
@@ -650,94 +781,112 @@ cards:
     description: Start character-wise visual selection
     keys: 'v'
     categories: [visual mode]
+    tier: essential
 
   - mode: normal
     description: Start line-wise visual selection
     keys: 'V'
     categories: [visual mode]
+    tier: essential
 
   - mode: normal
     description: Start block-wise (column) visual selection
     keys: '<C-v>'
     alternates: ['<C-q>']
     categories: [visual mode]
+    tier: essential
 
   - mode: normal
     description: Reselect the last visual selection
     keys: 'gv'
     categories: [visual mode]
+    tier: useful
 
   - mode: visual
     description: Move the cursor to the other end of the selection
     keys: 'o'
     categories: [visual mode]
+    tier: useful
 
   - mode: visual
     description: Yank the visual selection
     keys: 'y'
     categories: [visual mode, registers & macros]
+    tier: essential
 
   - mode: visual
     description: Delete the visual selection
     keys: 'd'
     alternates: ['x']
     categories: [visual mode, editing]
+    tier: essential
 
   - mode: visual
     description: Delete the visual selection and enter insert mode
     keys: 'c'
     alternates: ['s']
     categories: [visual mode, editing, insert mode]
+    tier: essential
 
   - mode: visual
     description: Replace the visual selection with the contents of a register
     keys: 'p'
     categories: [visual mode, registers & macros]
+    tier: useful
 
   - mode: visual
     description: Join the selected lines with spaces
     keys: 'J'
     categories: [visual mode, editing]
+    tier: useful
 
   - mode: visual
     description: Indent the selected lines one level
     keys: '>'
     categories: [visual mode, indent & format]
+    tier: useful
 
   - mode: visual
     description: Unindent the selected lines one level
     keys: '<'
     categories: [visual mode, indent & format]
+    tier: useful
 
   - mode: visual
     description: Lowercase the visual selection
     keys: 'u'
     categories: [visual mode, case & numbers]
+    tier: useful
 
   - mode: visual
     description: Uppercase the visual selection
     keys: 'U'
     categories: [visual mode, case & numbers]
+    tier: useful
 
   - mode: visual
     description: Start a command-line command scoped to the selected lines
     keys: ':'
     categories: [visual mode, command-line mode]
+    tier: useful
 
   - mode: visual
     description: Increment the numbers in the selection, forming an increasing sequence
     keys: 'g<C-a>'
     categories: [visual mode, case & numbers]
+    tier: rare
 
   - mode: visual-block
     description: Insert text at the start of every line in the block selection
     keys: 'I'
     categories: [visual mode, insert mode]
+    tier: useful
 
   - mode: visual-block
     description: Append text after the end of the block selection on every line
     keys: 'A'
     categories: [visual mode, insert mode]
+    tier: useful
 
   # --- search & replace ----------------------------------------------------------
 
@@ -745,77 +894,92 @@ cards:
     description: Search forward for a pattern
     keys: '/'
     categories: [search & replace]
+    tier: essential
 
   - mode: normal
     description: Search backwards for a pattern
     keys: '?'
     categories: [search & replace]
+    tier: useful
 
   - mode: normal
     description: Jump to the next match of the last search
     keys: 'n'
     categories: [search & replace]
+    tier: essential
 
   - mode: normal
     description: Jump to the previous match of the last search
     keys: 'N'
     categories: [search & replace]
+    tier: essential
 
   - mode: normal
     description: Search forward for the word under the cursor
     keys: '*'
     categories: [search & replace]
+    tier: essential
 
   - mode: normal
     description: Search backwards for the word under the cursor
     keys: '#'
     categories: [search & replace]
+    tier: useful
 
   - mode: normal
     description: Visually select the next match of the last search (or apply a pending operator to it)
     keys: 'gn'
     categories: [search & replace, visual mode]
+    tier: useful
 
   - mode: normal
     description: Change the next match of the last search, so the edit can be repeated
     keys: 'cgn'
     categories: [search & replace, editing]
+    tier: useful
 
   - mode: normal
     description: Replace the first match of a pattern on the current line
     keys: ':s/{pattern}/{replacement}/'
     categories: [search & replace, command-line mode]
+    tier: useful
 
   - mode: normal
     description: Replace every match of a pattern on the current line
     keys: ':s/{pattern}/{replacement}/g'
     categories: [search & replace, command-line mode]
+    tier: useful
 
   - mode: normal
     description: Replace every match of a pattern in the whole file
     keys: ':%s/{pattern}/{replacement}/g'
     categories: [search & replace, command-line mode]
+    tier: essential
 
   - mode: normal
     description: Replace every match in the whole file, confirming each replacement
     keys: ':%s/{pattern}/{replacement}/gc'
     categories: [search & replace, command-line mode]
+    tier: useful
 
   - mode: normal
     description: Repeat the last substitution on the current line, without its flags
     keys: '&'
     categories: [search & replace]
+    tier: rare
 
   - mode: normal
     description: Repeat the last substitution on the whole file, keeping its flags
     keys: 'g&'
     categories: [search & replace]
+    tier: rare
 
   - mode: normal
     description: Turn off search highlighting until the next search
     keys: ':noh'
     alternates: [':nohlsearch']
     categories: [search & replace, command-line mode]
+    tier: useful
 
   # --- registers & macros -----------------------------------------------------------
 
@@ -823,52 +987,62 @@ cards:
     description: Use a named register for the next yank, delete, or paste
     keys: '"{reg}'
     categories: [registers & macros]
+    tier: useful
 
   - mode: normal
     description: Start recording keystrokes into a register
     keys: 'q{reg}'
     categories: [registers & macros]
+    tier: useful
 
   - mode: normal
     description: Stop recording the current macro
     keys: 'q'
     categories: [registers & macros]
+    tier: useful
 
   - mode: normal
     description: Execute the macro stored in a register
     keys: '@{reg}'
     categories: [registers & macros]
+    tier: useful
 
   - mode: normal
     description: Repeat the most recently executed macro
     keys: '@@'
     categories: [registers & macros]
+    tier: useful
 
   - mode: normal
     description: Paste the most recent yank, ignoring any deletes since
     keys: '"0p'
     categories: [registers & macros]
+    tier: useful
 
   - mode: normal
     description: Yank into the system clipboard
     keys: '"+y'
     categories: [registers & macros]
+    tier: essential
 
   - mode: normal
     description: Paste from the system clipboard
     keys: '"+p'
     categories: [registers & macros]
+    tier: essential
 
   - mode: normal
     description: Delete text without overwriting any register (into the black hole)
     keys: '"_d{motion}'
     categories: [registers & macros]
+    tier: useful
 
   - mode: normal
     description: Show the contents of all registers
     keys: ':reg'
     alternates: [':registers']
     categories: [registers & macros, command-line mode]
+    tier: useful
 
   # --- windows/panes --------------------------------------------------------------
 
@@ -877,115 +1051,137 @@ cards:
     keys: '<C-w>s'
     alternates: [':split', '<C-w>S']
     categories: [windows/panes]
+    tier: essential
 
   - mode: normal
     description: Split the current window vertically
     keys: '<C-w>v'
     alternates: [':vsplit']
     categories: [windows/panes]
+    tier: essential
 
   - mode: normal
     description: Cycle to the next window
     keys: '<C-w>w'
     alternates: ['<C-w><C-w>']
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Move to the window to the left
     keys: '<C-w>h'
     categories: [windows/panes]
+    tier: essential
 
   - mode: normal
     description: Move to the window below
     keys: '<C-w>j'
     categories: [windows/panes]
+    tier: essential
 
   - mode: normal
     description: Move to the window above
     keys: '<C-w>k'
     categories: [windows/panes]
+    tier: essential
 
   - mode: normal
     description: Move to the window to the right
     keys: '<C-w>l'
     categories: [windows/panes]
+    tier: essential
 
   - mode: normal
     description: Close the current window, keeping its buffer loaded
     keys: '<C-w>c'
     alternates: [':close']
     categories: [windows/panes]
+    tier: essential
 
   - mode: normal
     description: Close every window except the current one
     keys: '<C-w>o'
     alternates: [':only']
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Make all windows equal in size
     keys: '<C-w>='
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Make the current window taller
     keys: '<C-w>+'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Make the current window shorter
     keys: '<C-w>-'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Make the current window wider
     keys: '<C-w>>'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Make the current window narrower
     keys: '<C-w><'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Maximise the height of the current window
     keys: '<C-w>_'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Maximise the width of the current window
     keys: '<C-w>|'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Move the current window to the far left
     keys: '<C-w>H'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Move the current window to the very bottom
     keys: '<C-w>J'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Move the current window to the very top
     keys: '<C-w>K'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Move the current window to the far right
     keys: '<C-w>L'
     categories: [windows/panes]
+    tier: useful
 
   - mode: normal
     description: Move the current window into its own new tab page
     keys: '<C-w>T'
     categories: [windows/panes, tabs]
+    tier: rare
 
   - mode: normal
     description: Rotate the windows in the current layout
     keys: '<C-w>r'
     categories: [windows/panes]
+    tier: rare
 
   # --- tabs ---------------------------------------------------------------------
 
@@ -994,35 +1190,41 @@ cards:
     keys: ':tabnew'
     alternates: [':tabe']
     categories: [tabs, command-line mode]
+    tier: rare
 
   - mode: normal
     description: Go to the next tab page
     keys: 'gt'
     alternates: [':tabnext']
     categories: [tabs]
+    tier: rare
 
   - mode: normal
     description: Go to the previous tab page
     keys: 'gT'
     alternates: [':tabprevious']
     categories: [tabs]
+    tier: rare
 
   - mode: normal
     description: Go to a tab page by number
     keys: '{count}gt'
     categories: [tabs, operators & counts]
+    tier: rare
 
   - mode: normal
     description: Close the current tab page
     keys: ':tabclose'
     alternates: [':tabc']
     categories: [tabs, command-line mode]
+    tier: rare
 
   - mode: normal
     description: Close every tab page except the current one
     keys: ':tabonly'
     alternates: [':tabo']
     categories: [tabs, command-line mode]
+    tier: rare
 
   # --- buffers & files -------------------------------------------------------------
 
@@ -1031,77 +1233,90 @@ cards:
     keys: ':e {file}'
     alternates: [':edit {file}']
     categories: [buffers & files, command-line mode]
+    tier: essential
 
   - mode: normal
     description: Save the current file
     keys: ':w'
     alternates: [':write']
     categories: [buffers & files, command-line mode]
+    tier: essential
 
   - mode: normal
     description: Save all changed files
     keys: ':wa'
     alternates: [':wall']
     categories: [buffers & files, command-line mode]
+    tier: useful
 
   - mode: normal
     description: Save the buffer under a new file name
     keys: ':saveas {file}'
     categories: [buffers & files, command-line mode]
+    tier: rare
 
   - mode: normal
     description: Quit the current window
     keys: ':q'
     alternates: [':quit']
     categories: [buffers & files, command-line mode]
+    tier: essential
 
   - mode: normal
     description: Save the file and quit
     keys: 'ZZ'
     alternates: [':wq', ':x']
     categories: [buffers & files]
+    tier: useful
 
   - mode: normal
     description: Quit the current window, discarding unsaved changes
     keys: 'ZQ'
     alternates: [':q!']
     categories: [buffers & files]
+    tier: useful
 
   - mode: normal
     description: Quit all windows and exit
     keys: ':qa'
     alternates: [':quitall']
     categories: [buffers & files, command-line mode]
+    tier: useful
 
   - mode: normal
     description: Unload the current buffer and remove it from the buffer list
     keys: ':bd'
     alternates: [':bdelete']
     categories: [buffers & files, command-line mode]
+    tier: useful
 
   - mode: normal
     description: List all buffers
     keys: ':ls'
     alternates: [':buffers']
     categories: [buffers & files, command-line mode]
+    tier: useful
 
   - mode: normal
     description: Switch to a buffer by number or name
     keys: ':b {buffer}'
     alternates: [':buffer {buffer}']
     categories: [buffers & files, command-line mode]
+    tier: essential
 
   - mode: normal
     description: Switch back to the alternate (previously edited) buffer
     keys: '<C-^>'
     alternates: [':b#']
     categories: [buffers & files]
+    tier: essential
 
   - mode: normal
     description: Insert the contents of a file below the current line
     keys: ':r {file}'
     alternates: [':read {file}']
     categories: [buffers & files, command-line mode]
+    tier: rare
 
   # --- marks ------------------------------------------------------------------------
 
@@ -1109,38 +1324,45 @@ cards:
     description: Set a mark at the cursor position in the current buffer
     keys: 'm{a-z}'
     categories: [marks]
+    tier: useful
 
   - mode: normal
     description: Set a global mark that can be jumped to from any file
     keys: 'm{A-Z}'
     categories: [marks]
+    tier: useful
 
   - mode: normal
     description: Jump to the exact position of a mark
     keys: '`{mark}'
     categories: [marks, scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Jump to the first non-blank character of the line holding a mark
     keys: "'{mark}"
     categories: [marks, scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Jump back to the position before the last jump
     keys: '``'
     alternates: ["''"]
     categories: [marks, scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: Jump to the position of the last change in the current buffer
     keys: '`.'
     alternates: ["'."]
     categories: [marks, scrolling & jumps]
+    tier: useful
 
   - mode: normal
     description: List all marks
     keys: ':marks'
     categories: [marks, command-line mode]
+    tier: rare
 
   # --- folding ------------------------------------------------------------------------
 
@@ -1148,56 +1370,67 @@ cards:
     description: Toggle the fold under the cursor
     keys: 'za'
     categories: [folding]
+    tier: useful
 
   - mode: normal
     description: Toggle the fold under the cursor and all folds nested inside it
     keys: 'zA'
     categories: [folding]
+    tier: rare
 
   - mode: normal
     description: Open the fold under the cursor
     keys: 'zo'
     categories: [folding]
+    tier: useful
 
   - mode: normal
     description: Close the fold under the cursor
     keys: 'zc'
     categories: [folding]
+    tier: useful
 
   - mode: normal
     description: Open all folds in the buffer
     keys: 'zR'
     categories: [folding]
+    tier: useful
 
   - mode: normal
     description: Close all folds in the buffer
     keys: 'zM'
     categories: [folding]
+    tier: useful
 
   - mode: normal
     description: Open just enough folds to make the cursor line visible
     keys: 'zv'
     categories: [folding]
+    tier: rare
 
   - mode: normal
     description: Move to the start of the next fold
     keys: 'zj'
     categories: [folding, motions]
+    tier: rare
 
   - mode: normal
     description: Move to the end of the previous fold
     keys: 'zk'
     categories: [folding, motions]
+    tier: rare
 
   - mode: normal
     description: Create a fold over the text covered by a motion (manual folding)
     keys: 'zf{motion}'
     categories: [folding, operators & counts]
+    tier: rare
 
   - mode: normal
     description: Delete the fold under the cursor (manual folding)
     keys: 'zd'
     categories: [folding]
+    tier: rare
 
   # --- case & numbers -----------------------------------------------------------------
 
@@ -1206,28 +1439,33 @@ cards:
     keys: 'guu'
     alternates: ['gugu']
     categories: [case & numbers]
+    tier: useful
 
   - mode: normal
     description: Uppercase the entire current line
     keys: 'gUU'
     alternates: ['gUgU']
     categories: [case & numbers]
+    tier: useful
 
   - mode: normal
     description: Toggle the case of the entire current line
     keys: 'g~~'
     alternates: ['g~g~']
     categories: [case & numbers]
+    tier: rare
 
   - mode: normal
     description: Increment the first number on or after the cursor
     keys: '<C-a>'
     categories: [case & numbers]
+    tier: useful
 
   - mode: normal
     description: Decrement the first number on or after the cursor
     keys: '<C-x>'
     categories: [case & numbers]
+    tier: useful
 
   # --- indent & format ---------------------------------------------------------------
 
@@ -1235,32 +1473,38 @@ cards:
     description: Indent the current line one level
     keys: '>>'
     categories: [indent & format]
+    tier: essential
 
   - mode: normal
     description: Unindent the current line one level
     keys: '<<'
     categories: [indent & format]
+    tier: useful
 
   - mode: normal
     description: Re-indent the current line
     keys: '=='
     categories: [indent & format]
+    tier: useful
 
   - mode: normal
     description: Re-indent the entire file
     keys: 'gg=G'
     categories: [indent & format]
+    tier: useful
 
   - mode: normal
     description: Reflow and hard-wrap the current line to the text width
     keys: 'gqq'
     alternates: ['gqgq']
     categories: [indent & format]
+    tier: useful
 
   - mode: normal
     description: Rewrite the indentation of the file using the current tab settings
     keys: ':retab'
     categories: [indent & format, command-line mode]
+    tier: rare
 
   # --- command-line mode ---------------------------------------------------------------
 
@@ -1268,71 +1512,84 @@ cards:
     description: Enter command-line mode to type an Ex command
     keys: ':'
     categories: [command-line mode]
+    tier: useful
 
   - mode: normal
     description: Open the command-line window with your command history
     keys: 'q:'
     categories: [command-line mode]
+    tier: rare
 
   - mode: normal
     description: Open the help page for a topic
     keys: ':help {topic}'
     alternates: [':h {topic}']
     categories: [command-line mode]
+    tier: useful
 
   - mode: command
     description: Complete the command or file name being typed
     keys: '<Tab>'
     categories: [command-line mode]
+    tier: useful
 
   - mode: command
     description: Recall older command-line entries matching what you have typed so far
     keys: '<Up>'
     categories: [command-line mode]
+    tier: useful
 
   - mode: command
     description: Insert the contents of a register into the command line
     keys: '<C-r>{reg}'
     categories: [command-line mode, registers & macros]
+    tier: useful
 
   - mode: command
     description: Abandon the command line without executing it
     keys: '<Esc>'
     alternates: ['<C-c>']
     categories: [command-line mode]
+    tier: useful
 
   - mode: normal
     description: Run an external shell command
     keys: ':!{cmd}'
     categories: [command-line mode]
+    tier: useful
 
   - mode: normal
     description: Insert the output of an external shell command below the current line
     keys: ':r !{cmd}'
     categories: [command-line mode, editing]
+    tier: useful
 
   - mode: normal
     description: Prefix a command with a range covering every line of the file
     keys: ':%'
     categories: [command-line mode]
+    tier: useful
 
   - mode: normal
     description: Execute normal-mode keystrokes from the command line
     keys: ':normal {keys}'
     alternates: [':norm {keys}']
     categories: [command-line mode]
+    tier: useful
 
   - mode: normal
     description: Run a command on every line matching a pattern
     keys: ':g/{pattern}/{cmd}'
     alternates: [':global/{pattern}/{cmd}']
     categories: [command-line mode, search & replace]
+    tier: useful
 
   - mode: normal
     description: Run a command on every line NOT matching a pattern
     keys: ':v/{pattern}/{cmd}'
     alternates: [':g!/{pattern}/{cmd}']
     categories: [command-line mode, search & replace]
+    tier: rare
 
   # --- neovim defaults --------------------------------------------------------------------
 
@@ -1341,114 +1598,136 @@ cards:
     keys: 'Y'
     alternates: ['y$']
     categories: [neovim defaults, editing, registers & macros]
+    tier: useful
 
   - mode: normal
     description: Replay the last recorded macro
     keys: 'Q'
     categories: [neovim defaults, registers & macros]
+    tier: useful
 
   - mode: normal
     description: Toggle a comment on the current line
     keys: 'gcc'
     categories: [neovim defaults, editing]
+    tier: useful
 
   - mode: normal
     description: Toggle comments on the lines covered by a motion or text object
     keys: 'gc{motion}'
     categories: [neovim defaults, editing, operators & counts]
+    tier: useful
 
   - mode: visual
     description: Toggle comments on the selected lines
     keys: 'gc'
     categories: [neovim defaults, visual mode]
+    tier: useful
 
   - mode: normal
     description: Jump to the next diagnostic in the current buffer
     keys: ']d'
     categories: [neovim defaults]
+    tier: useful
 
   - mode: normal
     description: Jump to the previous diagnostic in the current buffer
     keys: '[d'
     categories: [neovim defaults]
+    tier: useful
 
   - mode: normal
     description: Show the diagnostics under the cursor in a floating window
     keys: '<C-w>d'
     alternates: ['<C-w><C-d>']
     categories: [neovim defaults, windows/panes]
+    tier: useful
 
   - mode: normal
     description: Show hover documentation for the symbol under the cursor (via the attached language server, otherwise the keyword lookup program)
     keys: 'K'
     categories: [neovim defaults]
+    tier: useful
 
   - mode: normal
     description: Clear search highlighting, update diffs, and redraw the screen
     keys: '<C-l>'
     categories: [neovim defaults, search & replace]
+    tier: useful
 
   - mode: terminal
     description: Leave terminal mode and return to normal mode
     keys: '<C-\><C-n>'
     categories: [neovim defaults]
+    tier: useful
 
   - mode: normal
     description: Open a terminal emulator in the current window
     keys: ':terminal'
     alternates: [':te']
     categories: [neovim defaults, command-line mode]
+    tier: useful
 
   - mode: normal
     description: Rename the symbol under the cursor via the language server
     keys: 'grn'
     categories: [neovim defaults]
+    tier: useful
 
   - mode: normal
     description: List all references to the symbol under the cursor via the language server
     keys: 'grr'
     categories: [neovim defaults]
+    tier: useful
 
   - mode: normal
     description: Select a code action for the cursor position via the language server
     keys: 'gra'
     categories: [neovim defaults]
+    tier: useful
 
   - mode: normal
     description: Jump to the implementation of the symbol under the cursor via the language server
     keys: 'gri'
     categories: [neovim defaults]
+    tier: useful
 
   - mode: normal
     description: List the symbols of the current document (or a help file's table of contents)
     keys: 'gO'
     categories: [neovim defaults]
+    tier: useful
 
   - mode: insert
     description: Show signature help for the function argument being typed
     keys: '<C-s>'
     categories: [neovim defaults, insert mode]
+    tier: useful
 
   - mode: normal
     description: Switch to the next buffer in the buffer list
     keys: ']b'
     alternates: [':bnext']
     categories: [neovim defaults, buffers & files]
+    tier: useful
 
   - mode: normal
     description: Switch to the previous buffer in the buffer list
     keys: '[b'
     alternates: [':bprevious']
     categories: [neovim defaults, buffers & files]
+    tier: useful
 
   - mode: normal
     description: Jump to the next entry in the quickfix list
     keys: ']q'
     alternates: [':cnext']
     categories: [neovim defaults]
+    tier: useful
 
   - mode: normal
     description: Jump to the previous entry in the quickfix list
     keys: '[q'
     alternates: [':cprevious']
     categories: [neovim defaults]
+    tier: useful

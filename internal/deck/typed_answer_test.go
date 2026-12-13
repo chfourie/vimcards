@@ -58,10 +58,19 @@ func TestTheShippedCardsThatFlipInATerminalWithoutTheKittyKeyboardProtocol(t *te
 
 	var got []shippedKeys
 	for _, packName := range ShippedNames() {
-		for _, card := range shippedCards(t, packName) {
+		cards := shippedCards(t, packName)
+		flip := 0
+		for _, card := range cards {
 			if !typedRunOverIn(core.TerminalClassic, card).AnsweredByTyping() {
 				got = append(got, shippedKeys{packName, card.Mode, card.Keys})
+				flip++
 			}
+		}
+		if counted := core.CardsThatFlip(cards, core.TerminalClassic); counted != flip {
+			t.Errorf("%s Pack: core counts %d cards that flip in %v, a Deck Run flips %d", packName, counted, core.TerminalClassic, flip)
+		}
+		if counted := core.CardsThatFlip(cards, core.TerminalKitty); counted != 0 {
+			t.Errorf("%s Pack: core counts %d cards that flip in %v, want none", packName, counted, core.TerminalKitty)
 		}
 	}
 

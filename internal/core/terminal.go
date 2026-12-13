@@ -88,3 +88,16 @@ func (k key) chord() (modifiers, name string) {
 	}
 	return splitModifiers(spelled[1 : len(spelled)-1])
 }
+
+// CardsThatFlip counts the cards of deck that cannot take a Typed answer in
+// terminal and so fall back to flipping and Self-grade there, even when the
+// Answer setting is type and they show their description side first.
+func CardsThatFlip(deck Deck, terminal Terminal) int {
+	flip := 0
+	for _, card := range deck {
+		if _, typeable := terminal.typeable(card.Keys); !typeable {
+			flip++
+		}
+	}
+	return flip
+}

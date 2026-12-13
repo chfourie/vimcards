@@ -338,3 +338,49 @@ func TestTheTerminalDecidesWhichCardsOfADailyReviewAndItsPracticeRoundAreTyped(t
 		}
 	}
 }
+
+func TestCoreCountsTheCardsOfADeckThatFlipInATerminal(t *testing.T) {
+	deck := Deck{
+		normal("dd"),
+		normal("<C-w>s"),
+		normal("f{char}"),
+		normal("H", "<A-h>"),
+		normal("<Esc>", "<C-c>"),
+		normal("<C-i>", "<Tab>"),
+		normal("<C-/>"),
+		normal("<A-j>"),
+		normal("<C-c>"),
+		normal("<D-s>"),
+		normal("<Plug>(surround)"),
+	}
+
+	if got, want := CardsThatFlip(deck, TerminalClassic), 6; got != want {
+		t.Errorf("%d cards flip in %v, want %d: the three that need the protocol and the three no terminal can type", got, TerminalClassic, want)
+	}
+	if got, want := CardsThatFlip(deck, TerminalKitty), 3; got != want {
+		t.Errorf("%d cards flip in %v, want %d: the three no terminal can type", got, TerminalKitty, want)
+	}
+	if got := CardsThatFlip(Deck{}, TerminalClassic); got != 0 {
+		t.Errorf("%d cards of an empty Deck flip, want 0", got)
+	}
+}
+
+func TestTheCountOfCardsThatFlipIsTheNumberADrillFlips(t *testing.T) {
+	deck := mixedDeck()
+	for _, terminal := range []Terminal{TerminalClassic, TerminalKitty} {
+		run := NewDeckRun(deck, rand.NewPCG(1, 2), FirstSideDescription, AnswerType)
+		run.InTerminal(terminal)
+		flipped := 0
+		for !run.Done() {
+			if !run.AnsweredByTyping() {
+				flipped++
+			}
+			run.AnswerByFlipping()
+			run.Flip()
+			run.Grade(true)
+		}
+		if got := CardsThatFlip(deck, terminal); got != flipped {
+			t.Errorf("core counts %d cards that flip in %v, but a Deck Run flipped %d", got, terminal, flipped)
+		}
+	}
+}

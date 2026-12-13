@@ -451,3 +451,19 @@ func TestProgressForCardsNoLongerInTheDeckUsesNoneOfTodaysRation(t *testing.T) {
 		t.Errorf("with today's New cards gone from the Deck, dealt %v, want a whole Ration %v", keysOf(dealt), want)
 	}
 }
+
+func TestGradeReportsWhetherItTookEffect(t *testing.T) {
+	r := NewDailyReview(testDeck(1), Progress{}, day1, testRation, rand.NewPCG(1, 2))
+
+	if r.Grade(true) {
+		t.Error("Grade() before Flip() reported taking effect")
+	}
+	r.Flip()
+	if !r.Grade(true) {
+		t.Error("Grade() of a flipped card reported no effect")
+	}
+	r.Flip()
+	if r.Grade(true) {
+		t.Error("Grade() of a finished review reported taking effect")
+	}
+}

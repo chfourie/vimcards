@@ -86,10 +86,9 @@ func (m DailyReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *DailyReviewModel) grade(gotIt bool) {
-	if m.review.Done() || !m.review.Flipped() {
+	if !m.review.Grade(gotIt) {
 		return
 	}
-	m.review.Grade(gotIt)
 	m.saveErr = m.save(m.review.Progress())
 }
 

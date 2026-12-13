@@ -95,9 +95,11 @@ func (r *DailyReview) Flip() {
 	}
 }
 
-func (r *DailyReview) Grade(gotIt bool) {
+// Grade self-grades the flipped card, reporting whether it took effect: it
+// does nothing before the card is flipped or once the review is done.
+func (r *DailyReview) Grade(gotIt bool) (tookEffect bool) {
 	if r.Done() || !r.flipped {
-		return
+		return false
 	}
 	card := r.queue[0]
 	r.queue = r.queue[1:]
@@ -107,6 +109,7 @@ func (r *DailyReview) Grade(gotIt bool) {
 		r.requeued++
 	}
 	r.recordFirstAnswerOfTheDay(card.Identity(), gotIt)
+	return true
 }
 
 func (r *DailyReview) recordFirstAnswerOfTheDay(id Identity, gotIt bool) {

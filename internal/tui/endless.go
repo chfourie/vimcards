@@ -23,6 +23,11 @@ func NewEndless(run *core.EndlessRun) EndlessModel {
 	return EndlessModel{run: run}
 }
 
+func (m EndlessModel) inTerminal(terminal core.Terminal) Screen {
+	m.run.InTerminal(terminal)
+	return m
+}
+
 func (m EndlessModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:

@@ -100,6 +100,11 @@ func newPractice(run *core.DeckRun, review DailyReviewModel) Model {
 	}
 }
 
+func (m Model) inTerminal(terminal core.Terminal) Screen {
+	m.run.InTerminal(terminal)
+	return m
+}
+
 func (m Model) backTo() string {
 	if m.parent == nil {
 		return ""

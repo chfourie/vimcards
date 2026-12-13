@@ -49,6 +49,11 @@ func StartDailyReview(deck core.Deck, dailyIO DailyReviewIO, ration int, answer 
 	return NewDailyReview(review, dailyIO.SaveProgress), nil
 }
 
+func (m DailyReviewModel) inTerminal(terminal core.Terminal) Screen {
+	m.review.InTerminal(terminal)
+	return m
+}
+
 func (m DailyReviewModel) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:

@@ -5,6 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"github.com/chfourie/vimcards/internal/core"
 )
 
 // Screen is one screen of the TUI: the setup menu, a drill, the Reference
@@ -21,10 +23,18 @@ type Screen interface {
 type app struct {
 	screen Screen
 
-	// kittyKeyboard is whether the terminal reports keys through the kitty
-	// keyboard protocol. It stays false until the terminal says so, which a
-	// terminal without the protocol never does.
-	kittyKeyboard bool
+	// terminal is what the terminal can report of a key press. It stays
+	// classic until the terminal says it has the kitty keyboard protocol,
+	// which a terminal without the protocol never does.
+	terminal core.Terminal
+}
+
+// terminalScreen is a Screen that goes by what the terminal can report of a
+// key press. The app tells whichever one is current, so a screen opened
+// later in the session, or built before the terminal answered, knows too.
+type terminalScreen interface {
+	Screen
+	inTerminal(core.Terminal) Screen
 }
 
 // Run shows first in the terminal and returns when the user quits. It asks
@@ -42,10 +52,16 @@ func (a app) Init() tea.Cmd { return nil }
 
 func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if msg, ok := msg.(tea.KeyboardEnhancementsMsg); ok {
-		a.kittyKeyboard = msg.SupportsKeyDisambiguation()
+		a.terminal = core.TerminalClassic
+		if msg.SupportsKeyDisambiguation() {
+			a.terminal = core.TerminalKitty
+		}
 	}
 	var cmd tea.Cmd
 	a.screen, cmd = a.screen.Update(msg)
+	if screen, ok := a.screen.(terminalScreen); ok {
+		a.screen = screen.inTerminal(a.terminal)
+	}
 	return a, cmd
 }
 

@@ -13,9 +13,15 @@ type Screen interface {
 }
 
 // app is the Bubble Tea program around the Screens: it shows the current one
-// on the terminal's alternate screen.
+// on the terminal's alternate screen and keeps what the session learns about
+// the terminal.
 type app struct {
 	screen Screen
+
+	// kittyKeyboard is whether the terminal reports keys through the kitty
+	// keyboard protocol. It stays false until the terminal says so, which a
+	// terminal without the protocol never does.
+	kittyKeyboard bool
 }
 
 // Run shows first in the terminal and returns when the user quits.
@@ -29,8 +35,11 @@ func newApp(first Screen) app { return app{screen: first} }
 func (a app) Init() tea.Cmd { return tea.RequestBackgroundColor }
 
 func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if background, ok := msg.(tea.BackgroundColorMsg); ok {
-		darkBackground = background.IsDark()
+	switch msg := msg.(type) {
+	case tea.BackgroundColorMsg:
+		darkBackground = msg.IsDark()
+	case tea.KeyboardEnhancementsMsg:
+		a.kittyKeyboard = msg.SupportsKeyDisambiguation()
 	}
 	var cmd tea.Cmd
 	a.screen, cmd = a.screen.Update(msg)

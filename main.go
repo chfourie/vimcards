@@ -159,7 +159,7 @@ func main() {
 		saveLastUsed(configDir, chosen)
 		switch chosen.Activity {
 		case core.ActivityDailyReview:
-			review, err := tui.StartDailyReview(d, dailyIO, core.DefaultRation, src)
+			review, err := tui.StartDailyReview(d, dailyIO, chosen.Ration, src)
 			if err != nil {
 				fail(err)
 			}
@@ -178,13 +178,17 @@ func main() {
 			model = tui.New(core.NewDeckRun(scoped, src, chosen.FirstSide))
 		}
 	} else {
+		menuSettings := lastUsed
 		model = tui.NewSetup(d, src, lastUsed.Activity, lastUsed.FirstSide, lastUsed.Layout,
 			lastUsed.Categories,
 			func(activity core.Activity, first core.FirstSide, layout core.Layout, scope []string) {
-				saveLastUsed(configDir, settings.Settings{
-					Activity: activity, FirstSide: first, Layout: layout, Categories: scope,
-				})
-			}).WithDailyReview(dailyIO, core.DefaultRation)
+				menuSettings.Activity, menuSettings.FirstSide = activity, first
+				menuSettings.Layout, menuSettings.Categories = layout, scope
+				saveLastUsed(configDir, menuSettings)
+			}).WithDailyReview(dailyIO, lastUsed.Ration, func(ration int) {
+			menuSettings.Ration = ration
+			saveLastUsed(configDir, menuSettings)
+		})
 	}
 
 	program := tea.NewProgram(model, tea.WithAltScreen())

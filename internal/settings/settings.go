@@ -12,6 +12,7 @@ package settings
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 
@@ -25,12 +26,13 @@ const FileName = "settings.yaml"
 // Settings are the drill settings persisted between launches. An empty
 // Categories list means the whole deck (the default scope). Layout is the
 // Reference's last-used presentation, restored so it opens the way it was
-// left.
+// left. Ration is how many New cards the Daily Review introduces per day.
 type Settings struct {
 	Activity   core.Activity  `yaml:"activity"`
 	FirstSide  core.FirstSide `yaml:"first-side"`
 	Layout     core.Layout    `yaml:"layout"`
 	Categories []string       `yaml:"categories,omitempty"`
+	Ration     int            `yaml:"ration"`
 }
 
 // Default is the out-of-the-box drill: a Deck Run, description side first,
@@ -40,6 +42,7 @@ func Default() Settings {
 		Activity:  core.ActivityDeckRun,
 		FirstSide: core.FirstSideDescription,
 		Layout:    core.LayoutFlat,
+		Ration:    core.DefaultRation,
 	}
 }
 
@@ -61,6 +64,7 @@ func Load(configDir string) Settings {
 		FirstSide  string   `yaml:"first-side"`
 		Layout     string   `yaml:"layout"`
 		Categories []string `yaml:"categories"`
+		Ration     string   `yaml:"ration"`
 	}
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return s
@@ -80,6 +84,9 @@ func Load(configDir string) Settings {
 	}
 	if layout, err := core.ParseLayout(raw.Layout); err == nil {
 		s.Layout = layout
+	}
+	if ration, err := strconv.Atoi(raw.Ration); err == nil && core.ValidRation(ration) {
+		s.Ration = ration
 	}
 	s.Categories = raw.Categories
 	return s

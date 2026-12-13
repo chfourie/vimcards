@@ -18,8 +18,7 @@ var todaysKeysScrollBindings = []binding{
 // updateTodaysKeys handles the keys of the screen a finished Daily Review
 // ends on: scrolling the list, pulling the next Ration, help and leaving.
 func (m DailyReviewModel) updateTodaysKeys(key string) (tea.Model, tea.Cmd) {
-	wasPendingG := m.pendingG
-	m.pendingG = false
+	jumpTop := pressedGG(&m.pendingG, key)
 	total := len(m.todaysKeysLines())
 	switch key {
 	case "q", "ctrl+c":
@@ -43,10 +42,8 @@ func (m DailyReviewModel) updateTodaysKeys(key string) (tea.Model, tea.Cmd) {
 	case "G":
 		m.keysOffset = total
 	case "g":
-		if wasPendingG {
+		if jumpTop {
 			m.keysOffset = 0
-		} else {
-			m.pendingG = true
 		}
 	}
 	m.keysOffset = clampOffset(m.keysOffset, total, m.todaysKeysViewportHeight())

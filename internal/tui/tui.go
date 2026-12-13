@@ -261,3 +261,11 @@ func keyHint(key, action string) string {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// pressedGG tracks the gg chord (jump to top) across key presses: a leading
+// g arms it, every other key disarms it, and a g while armed fires it.
+func pressedGG(pendingG *bool, key string) (fired bool) {
+	fired = *pendingG && key == "g"
+	*pendingG = key == "g" && !fired
+	return fired
+}

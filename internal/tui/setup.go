@@ -176,9 +176,7 @@ func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.notice = ""
-		// A leading g arms gg (jump to top); every other key disarms it.
-		wasPendingG := m.pendingG
-		m.pendingG = false
+		jumpTop := pressedGG(&m.pendingG, msg.String())
 		switch msg.String() {
 		case "q", "esc", "ctrl+c":
 			return m, tea.Quit
@@ -193,10 +191,8 @@ func (m SetupModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cursor--
 			}
 		case "g":
-			if wasPendingG {
+			if jumpTop {
 				m.cursor = 0
-			} else {
-				m.pendingG = true
 			}
 		case "G":
 			m.cursor = m.lastItem()

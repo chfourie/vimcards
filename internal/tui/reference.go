@@ -97,9 +97,7 @@ func (m ReferenceModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.updateSearch(key)
 			return m, nil
 		}
-		// A leading g arms gg (jump to top); every other key disarms it.
-		wasPendingG := m.pendingG
-		m.pendingG = false
+		jumpTop := pressedGG(&m.pendingG, key)
 		switch key {
 		case "q", "ctrl+c":
 			return m, tea.Quit
@@ -118,10 +116,8 @@ func (m ReferenceModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		case "g":
-			if wasPendingG {
+			if jumpTop {
 				m.jumpTop()
-			} else {
-				m.pendingG = true
 			}
 			return m, nil
 		case "/":

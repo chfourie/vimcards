@@ -124,8 +124,7 @@ func (m PacksModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.answerReset(msg.String())
 		}
 		m.notice = ""
-		wasPendingG := m.pendingG
-		m.pendingG = false
+		jumpTop := pressedGG(&m.pendingG, msg.String())
 		switch msg.String() {
 		case "q", "esc":
 			return m.leave()
@@ -136,10 +135,8 @@ func (m PacksModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "k", "up":
 			m.cursor = max(m.cursor-1, 0)
 		case "g":
-			if wasPendingG {
+			if jumpTop {
 				m.cursor = 0
-			} else {
-				m.pendingG = true
 			}
 		case "G":
 			m.cursor = max(0, len(m.packs)-1)

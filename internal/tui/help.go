@@ -48,7 +48,7 @@ var setupBindings = []binding{
 	{"gg / G", "jump to top / bottom"},
 	{"space", "select / toggle"},
 	{"a", "all categories on or off"},
-	{"enter", "start the drill"},
+	{"enter", "start"},
 	{"?", "toggle this help"},
 	{"q / esc", "quit"},
 }
@@ -76,6 +76,16 @@ func leaveHint(hasParent bool) string {
 		return keyHint("esc", "menu") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
 	}
 	return keyHint("q/esc", "quit")
+}
+
+// doneHint is the footer of a finished Deck Run or Daily Review: enter or esc
+// return to the menu (q quits) when it was started from there, otherwise any
+// of them simply exits.
+func doneHint(hasParent bool) string {
+	if hasParent {
+		return keyHint("enter/esc", "menu") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
+	}
+	return keyHint("q/esc/enter", "exit")
 }
 
 var helpBoxStyle = lipgloss.NewStyle().

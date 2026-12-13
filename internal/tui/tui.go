@@ -232,17 +232,8 @@ func (m Model) endView() string {
 		"",
 		box,
 		"",
-		m.endHint(),
+		doneHint(m.parent != nil),
 	)
-}
-
-// endHint is the completed-run footer: enter or esc return to the menu (q
-// quits) when the run came from it, otherwise any of them simply exits.
-func (m Model) endHint() string {
-	if m.parent != nil {
-		return keyHint("enter/esc", "menu") + faintStyle.Render("   ·   ") + keyHint("q", "quit")
-	}
-	return keyHint("q/esc/enter", "exit")
 }
 
 // requeuedBadge renders the running re-queue count, dimmed to grey at zero

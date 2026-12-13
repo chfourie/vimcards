@@ -18,18 +18,13 @@ func sameColour(a, b color.Color) bool {
 
 func TestColoursFollowTheTerminalBackground(t *testing.T) {
 	t.Cleanup(func() { darkBackground = true })
-	a := newApp(sampleRef(nil))
 
-	if cmd := a.Init(); cmd == nil || cmd() != tea.RequestBackgroundColor() {
-		t.Fatal("the app should ask the terminal for its background colour at startup")
-	}
-
-	a.Update(tea.BackgroundColorMsg{Color: color.White})
+	darkBackground = false
 	if !sameColour(accent, lipgloss.Color(accent.Light)) {
 		t.Error("on a light background the accent should be its light colour")
 	}
 
-	a.Update(tea.BackgroundColorMsg{Color: color.Black})
+	darkBackground = true
 	if !sameColour(accent, lipgloss.Color(accent.Dark)) {
 		t.Error("on a dark background the accent should be its dark colour")
 	}

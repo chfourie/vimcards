@@ -1,7 +1,10 @@
 package tui
 
 import (
+	"os"
+
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // Screen is one screen of the TUI: the setup menu, a drill, the Reference
@@ -24,21 +27,21 @@ type app struct {
 	kittyKeyboard bool
 }
 
-// Run shows first in the terminal and returns when the user quits.
+// Run shows first in the terminal and returns when the user quits. It asks
+// the terminal for its background before the program starts, so the first
+// frame is already drawn in the matching colours.
 func Run(first Screen) error {
+	darkBackground = lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
 	_, err := tea.NewProgram(newApp(first)).Run()
 	return err
 }
 
 func newApp(first Screen) app { return app{screen: first} }
 
-func (a app) Init() tea.Cmd { return tea.RequestBackgroundColor }
+func (a app) Init() tea.Cmd { return nil }
 
 func (a app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.BackgroundColorMsg:
-		darkBackground = msg.IsDark()
-	case tea.KeyboardEnhancementsMsg:
+	if msg, ok := msg.(tea.KeyboardEnhancementsMsg); ok {
 		a.kittyKeyboard = msg.SupportsKeyDisambiguation()
 	}
 	var cmd tea.Cmd

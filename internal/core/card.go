@@ -1,13 +1,10 @@
-// Package core owns all drill logic for vimcards (per ADR-0001): deck
-// parsing and validation, and the drill-session state machines. Frontends
+// Package core owns all drill logic for vimcards (per ADR-0001): Pack
+// parsing and validation, Deck assembly, and the drill-session state
+// machines. Frontends
 // are thin views over this package.
 package core
 
-import (
-	"fmt"
-
-	"gopkg.in/yaml.v3"
-)
+import "fmt"
 
 // Mode is the Vim mode a Card applies to, from a fixed vocabulary.
 type Mode string
@@ -30,54 +27,66 @@ var validModes = map[Mode]bool{
 	ModeOperatorPending: true, ModeTerminal: true, ModeAny: true,
 }
 
+// Tier is a card's importance for day-to-day editing.
+type Tier string
+
+const (
+	TierEssential Tier = "essential"
+	TierUseful    Tier = "useful"
+	TierRare      Tier = "rare"
+)
+
+var validTiers = map[Tier]bool{TierEssential: true, TierUseful: true, TierRare: true}
+
 // Card is a single learnable fact. The description side carries Mode and
 // Description; the keys side carries the canonical combination (Keys) and
-// any Alternates.
+// any Alternates. Pack names the Pack an assembled Deck took the card from.
 type Card struct {
 	Mode        Mode     `yaml:"mode"`
 	Description string   `yaml:"description"`
 	Keys        string   `yaml:"keys"`
 	Alternates  []string `yaml:"alternates,omitempty"`
 	Categories  []string `yaml:"categories,omitempty"`
+	Tier        Tier     `yaml:"tier,omitempty"`
+	Pack        string   `yaml:"-"`
 }
 
-// Deck is a collection of cards available to drill.
+// Identity is what makes a card that card: its mode and canonical
+// combination. No two cards in the Deck share an Identity.
+type Identity struct {
+	Mode Mode   `yaml:"mode"`
+	Keys string `yaml:"keys"`
+}
+
+func (c Card) Identity() Identity {
+	return Identity{Mode: c.Mode, Keys: c.Keys}
+}
+
+// Deck is the collection of cards available to the user: the cards of every
+// enabled Pack after layering (see Assemble).
 type Deck []Card
 
-type deckFile struct {
-	Cards []Card `yaml:"cards"`
-}
-
-// ParseDeck parses and validates a YAML deck: a top-level `cards` list where
-// each card has `mode` (fixed vocabulary), `description`, `keys`, and
-// optional `alternates` and `categories`. It returns a descriptive error on
-// malformed YAML, unknown modes, or missing required fields.
-func ParseDeck(data []byte) (Deck, error) {
-	var file deckFile
-	if err := yaml.Unmarshal(data, &file); err != nil {
-		return nil, fmt.Errorf("deck is not valid YAML: %w", err)
-	}
-	if len(file.Cards) == 0 {
-		return nil, fmt.Errorf("deck contains no cards")
-	}
-	for i, c := range file.Cards {
-		if err := validateCard(c); err != nil {
-			return nil, fmt.Errorf("card %d: %w", i+1, err)
-		}
-	}
-	return Deck(file.Cards), nil
-}
-
 func validateCard(c Card) error {
+	if err := validateMode(c.Mode); err != nil {
+		return err
+	}
 	switch {
-	case c.Mode == "":
-		return fmt.Errorf("missing required field %q", "mode")
-	case !validModes[c.Mode]:
-		return fmt.Errorf("unknown mode %q (valid modes: normal, insert, visual, visual-line, visual-block, command, operator-pending, terminal, any)", c.Mode)
 	case c.Description == "":
 		return fmt.Errorf("missing required field %q", "description")
 	case c.Keys == "":
 		return fmt.Errorf("missing required field %q", "keys")
+	case c.Tier != "" && !validTiers[c.Tier]:
+		return fmt.Errorf("unknown tier %q (valid tiers: essential, useful, rare)", c.Tier)
+	}
+	return nil
+}
+
+func validateMode(m Mode) error {
+	switch {
+	case m == "":
+		return fmt.Errorf("missing required field %q", "mode")
+	case !validModes[m]:
+		return fmt.Errorf("unknown mode %q (valid modes: normal, insert, visual, visual-line, visual-block, command, operator-pending, terminal, any)", m)
 	}
 	return nil
 }

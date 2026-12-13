@@ -2,9 +2,9 @@
 // single embedded page on localhost and opens the browser. Per ADR-0001 the
 // page is a thin view — every drill action, including flipping a card,
 // round-trips through this package's small JSON API, which drives the same
-// core drill sessions the TUI uses. The deck is re-read from the shared deck
-// file at every setup fetch and session start, so deck edits are picked up
-// with the same loading and validation as the TUI.
+// core drill sessions the TUI uses. The Deck is re-assembled from the shared
+// Pack files at every setup fetch and session start, so Pack edits are picked
+// up with the same loading and validation as the TUI.
 package web
 
 import (
@@ -24,16 +24,16 @@ import (
 //go:embed page.html
 var pageHTML []byte
 
-// Run seeds the deck if needed (failing fast on a malformed one, like the
-// TUI), then serves the web frontend on localhost and opens the browser.
-// port 0 picks a free ephemeral port.
+// Run loads the Deck, seeding the vim Pack if needed (failing fast on a
+// malformed Pack, like the TUI), then serves the web frontend on localhost
+// and opens the browser. port 0 picks a free ephemeral port.
 func Run(configDir string, port int) error {
-	_, deckPath, seeded, err := deck.Load(configDir)
+	loaded, err := deck.Load(configDir)
 	if err != nil {
 		return err
 	}
-	if seeded {
-		fmt.Printf("vimcards: created your deck at %s\n", deckPath)
+	if loaded.Notice != "" {
+		fmt.Printf("vimcards: %s\n", loaded.Notice)
 	}
 
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
@@ -100,18 +100,19 @@ type lastUsedJSON struct {
 // the deck (with counts) and the same last-used settings the TUI menu
 // pre-fills from.
 type setupJSON struct {
-	DeckPath   string         `json:"deckPath"`
+	PacksDir   string         `json:"packsDir"`
 	DeckSize   int            `json:"deckSize"`
 	Categories []categoryJSON `json:"categories"`
 	LastUsed   lastUsedJSON   `json:"lastUsed"`
 }
 
 func (s *server) getSetup(w http.ResponseWriter, _ *http.Request) {
-	d, deckPath, _, err := deck.Load(s.configDir)
+	loaded, err := deck.Load(s.configDir)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	d := loaded.Deck
 
 	cats := core.Categories(d)
 	counts := make(map[string]int, len(cats))
@@ -128,7 +129,7 @@ func (s *server) getSetup(w http.ResponseWriter, _ *http.Request) {
 	lastUsed := settings.Load(s.configDir)
 
 	writeJSON(w, setupJSON{
-		DeckPath: deckPath, DeckSize: len(d),
+		PacksDir: loaded.PacksDir, DeckSize: len(d),
 		Categories: catList,
 		LastUsed: lastUsedJSON{
 			Activity:   lastUsed.Activity,
@@ -161,7 +162,6 @@ type referenceSectionJSON struct {
 // read-only projection of the deck, categories in sorted order. No session or
 // server-side state is involved.
 type referenceJSON struct {
-	DeckPath string                 `json:"deckPath"`
 	Sections []referenceSectionJSON `json:"sections"`
 }
 
@@ -171,11 +171,12 @@ type referenceJSON struct {
 // them (or selecting every category) returns the whole deck. The endpoint is
 // strictly read-only: no session is touched and nothing is persisted.
 func (s *server) getReference(w http.ResponseWriter, r *http.Request) {
-	d, deckPath, _, err := deck.Load(s.configDir)
+	loaded, err := deck.Load(s.configDir)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	d := loaded.Deck
 
 	// Like the setup panel, an all-selected scope means "whole deck".
 	scope := r.URL.Query()["cat"]
@@ -183,7 +184,7 @@ func (s *server) getReference(w http.ResponseWriter, r *http.Request) {
 		scope = nil
 	}
 
-	out := referenceJSON{DeckPath: deckPath}
+	var out referenceJSON
 	for _, sec := range core.Reference(d, scope) {
 		cards := make([]referenceCardJSON, len(sec.Cards))
 		for i, c := range sec.Cards {
@@ -222,13 +223,14 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Re-read the deck so edits since the last session are picked up, with
-	// the same validation (and error messages) as the TUI.
-	d, _, _, err := deck.Load(s.configDir)
+	// Re-assemble the Deck so Pack edits since the last session are picked
+	// up, with the same validation (and error messages) as the TUI.
+	loaded, err := deck.Load(s.configDir)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	d := loaded.Deck
 
 	// Like the TUI menu, an all-selected scope is persisted as "whole deck"
 	// so categories added to the deck later stay in scope by default.

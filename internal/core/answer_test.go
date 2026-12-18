@@ -180,7 +180,7 @@ func TestAPracticeRoundAnswersItsCardsTheWayItsDailyReviewDoes(t *testing.T) {
 		}
 		before := r.Progress()
 
-		run := r.PracticeTodaysKeys()
+		run := r.PracticeTodaysCards()
 		dealt := 0
 		for !run.Done() {
 			card, _ := run.Current()

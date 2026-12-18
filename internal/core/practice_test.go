@@ -41,7 +41,7 @@ func TestAPracticeRoundDealsExactlyTodaysKeysWithoutChangingProgress(t *testing.
 	review(t, r, "k3", "k7")
 	before := r.Progress()
 
-	dealt := practise(t, r.PracticeTodaysKeys(), gotAll)
+	dealt := practise(t, r.PracticeTodaysCards(), gotAll)
 
 	if got, want := sorted(dealt), sorted(deckKeys(r.TodaysKeys())); !slices.Equal(got, want) {
 		t.Errorf("practice dealt %v, want each of Today's keys once: %v", got, want)
@@ -66,7 +66,7 @@ func TestMissedCardsInAPracticeRoundAreRequeuedButProgressIsUntouched(t *testing
 		missedOnce[keys] = true
 		return false
 	}
-	run := r.PracticeTodaysKeys()
+	run := r.PracticeTodaysCards()
 	dealt := practise(t, run, missFirstTime)
 
 	if len(dealt) != 2*len(todays) || run.Requeued() != len(todays) {
@@ -87,7 +87,7 @@ func TestPracticeRoundsCanBeRepeatedAndEachIsShuffledAfresh(t *testing.T) {
 
 	var rounds [][]string
 	for range 3 {
-		dealt := practise(t, r.PracticeTodaysKeys(), gotAll)
+		dealt := practise(t, r.PracticeTodaysCards(), gotAll)
 		if !slices.Equal(sorted(dealt), todays) {
 			t.Fatalf("a repeated practice round dealt %v, want %v", dealt, todays)
 		}
@@ -109,7 +109,7 @@ func TestAPracticeRoundIsShuffledWithTheInjectedRandomSource(t *testing.T) {
 	deal := func() []string {
 		r := pulledReview(t, deck)
 		review(t, r)
-		return practise(t, r.PracticeTodaysKeys(), gotAll)
+		return practise(t, r.PracticeTodaysCards(), gotAll)
 	}
 	first, second := deal(), deal()
 	if !slices.Equal(first, second) {
@@ -127,7 +127,7 @@ func TestALaterLaunchTheSameDayPractisesTheSameCards(t *testing.T) {
 	progress := first.Progress()
 
 	later := NewDailyReview(deck, progress, day1, testRation, AnswerFlip, rand.NewPCG(5, 6))
-	dealt := practise(t, later.PracticeTodaysKeys(), gotAll)
+	dealt := practise(t, later.PracticeTodaysCards(), gotAll)
 
 	if got, want := sorted(dealt), sorted(deckKeys(deck[:testRation])); !slices.Equal(got, want) {
 		t.Errorf("a later launch practised %v, want %v", got, want)
@@ -137,9 +137,9 @@ func TestALaterLaunchTheSameDayPractisesTheSameCards(t *testing.T) {
 	}
 }
 
-func TestAPracticeRoundOnADayWithNoNewCardsIsEmpty(t *testing.T) {
+func TestAPracticeRoundBeforeAnyCardWasAnsweredTodayIsEmpty(t *testing.T) {
 	r := NewDailyReview(testDeck(5), Progress{}, day1, testRation, AnswerFlip, rand.NewPCG(1, 2))
-	if !r.PracticeTodaysKeys().Done() {
-		t.Errorf("practice before any New card was met should hold no cards")
+	if !r.PracticeTodaysCards().Done() {
+		t.Errorf("practice before any card was answered today should hold no cards")
 	}
 }

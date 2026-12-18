@@ -71,8 +71,8 @@ var modeColors = map[core.Mode]adaptiveColor{
 	core.ModePicker:          {Light: "#DB2777", Dark: "#F5C2E7"},
 }
 
-// Model is the Screen for a Deck Run, and for a practice round on
-// Today's keys, which is a Deck Run under another name.
+// Model is the Screen for a Deck Run, and for a practice round on today's
+// cards, which is a Deck Run under another name.
 type Model struct {
 	drillScreen
 	run        *core.DeckRun
@@ -85,13 +85,13 @@ func New(run *core.DeckRun) Model {
 	return Model{drillScreen: drillScreen{drill: run}, run: run, name: "Deck Run", parentName: "the menu"}
 }
 
-// newPractice returns a model driving a practice round on Today's keys that
+// newPractice returns a model driving a practice round on today's cards that
 // backs out to the Today's keys screen of review.
 func newPractice(run *core.DeckRun, review DailyReviewModel) Model {
 	return Model{
 		drillScreen: drillScreen{drill: run, width: review.width, height: review.height},
 		run:         run,
-		name:        "Practice · Today's keys",
+		name:        "Practice · Today's cards",
 		parent:      review,
 		parentName:  "Today's keys",
 	}

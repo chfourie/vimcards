@@ -106,7 +106,7 @@ func TestHelpOfADailyReviewCoversTypedAnswersFromPauseAndFromTheAnswerScreen(t *
 func TestEscOnThePauseScreenOfAPracticeRoundReturnsToTodaysKeys(t *testing.T) {
 	for _, k := range []string{"esc", "ctrl+["} {
 		todaysKeys, saves := todaysKeysScreen(t, nil)
-		practice := send(todaysKeys, practiseTodaysKeysKey).(Model)
+		practice := send(todaysKeys, practiseTodaysCardsKey).(Model)
 
 		paused := press(send(practice, "k"), "ctrl+c")
 		if !paused.showsPause() {
@@ -125,7 +125,7 @@ func TestEscOnThePauseScreenOfAPracticeRoundReturnsToTodaysKeys(t *testing.T) {
 
 func TestFOnThePauseScreenFlipsAPracticeCardToBeSelfGradedWithProgressUntouched(t *testing.T) {
 	todaysKeys, saves := todaysKeysScreen(t, nil)
-	practice := send(todaysKeys, practiseTodaysKeysKey)
+	practice := send(todaysKeys, practiseTodaysCardsKey)
 
 	flipped := send(practice, "k", "ctrl+c", "f").(Model)
 	if !flipped.run.Flipped() || !ungraded(flipped.run) {
@@ -189,7 +189,7 @@ func TestThePauseScreenSpeaksOfGradingOnlyInADrillThatGrades(t *testing.T) {
 	graded := map[string]Screen{
 		"a Deck Run":       send(typedDeckRun(findFiles), "ctrl+c"),
 		"a Daily Review":   send(review, "ctrl+c"),
-		"a practice round": send(todaysKeys, practiseTodaysKeysKey, "ctrl+c"),
+		"a practice round": send(todaysKeys, practiseTodaysCardsKey, "ctrl+c"),
 	}
 	for name, paused := range graded {
 		t.Run(name, func(t *testing.T) {

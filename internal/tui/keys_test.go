@@ -160,7 +160,7 @@ func TestCtrlOpenBracketIsEscOnEveryScreen(t *testing.T) {
 		{"Today's keys from the menu", todaysKeys(menu(core.ActivityDailyReview)), "returns to the menu", outcome.showsMenu},
 		{"Today's keys launched directly", todaysKeys(nil), "quits", outcome.quits},
 		{"Today's keys' help", send(todaysKeys(nil), "?"), "closes help", helpCloses},
-		{"a practice round's answer screen", answered(send(todaysKeys(nil), practiseTodaysKeysKey)), "returns to Today's keys", func(o outcome) bool {
+		{"a practice round's answer screen", answered(send(todaysKeys(nil), practiseTodaysCardsKey)), "returns to Today's keys", func(o outcome) bool {
 			m, ok := o.screen.(DailyReviewModel)
 			return ok && m.review.Done()
 		}},
@@ -371,8 +371,8 @@ func TestCtrlCQuitsFromEveryScreen(t *testing.T) {
 		"a paused Daily Review":      send(dailyReviewCard(menu), "ctrl+c"),
 		"a Daily Review, answered":   answered(dailyReviewCard(menu)),
 		"Today's keys":               todaysKeys,
-		"a paused practice round":    send(todaysKeys, practiseTodaysKeysKey, "ctrl+c"),
-		"a practice round, answered": answered(send(todaysKeys, practiseTodaysKeysKey)),
+		"a paused practice round":    send(todaysKeys, practiseTodaysCardsKey, "ctrl+c"),
+		"a practice round, answered": answered(send(todaysKeys, practiseTodaysCardsKey)),
 		"the Reference":              sampleRef(menu),
 		"the Packs screen":           packs,
 		"a Reference search":         send(sampleRef(menu), "/", "d"),

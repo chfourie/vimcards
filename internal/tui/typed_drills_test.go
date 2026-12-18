@@ -168,9 +168,9 @@ func TestCtrlOpenBracketAnswersAnEscCardInADailyReview(t *testing.T) {
 func TestAPracticeRoundIsAnsweredOnTheTypingScreenThenShownOnTheAnswerScreen(t *testing.T) {
 	todaysKeys, saves := todaysKeysScreen(t, nil)
 
-	typing := send(todaysKeys, practiseTodaysKeysKey).(Model)
+	typing := send(todaysKeys, practiseTodaysCardsKey).(Model)
 	card, _ := typing.run.Current()
-	shows(t, typing, "Practice · Today's keys", card.Description, "type the keys")
+	shows(t, typing, "Practice · Today's cards", card.Description, "type the keys")
 	hides(t, typing, card.Keys, "flip")
 
 	missed := send(typing, "k", "z")

@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	pullNextRationKey     = "m"
-	practiseTodaysKeysKey = "r"
+	pullNextRationKey      = "m"
+	practiseTodaysCardsKey = "r"
 )
 
 var todaysKeysScrollBindings = []binding{
@@ -19,7 +19,7 @@ var todaysKeysScrollBindings = []binding{
 }
 
 // updateTodaysKeys handles the keys of the screen a finished Daily Review
-// ends on: scrolling the list, practising Today's keys, pulling the next
+// ends on: scrolling the list, practising today's cards, pulling the next
 // Ration, help and leaving.
 func (m DailyReviewModel) updateTodaysKeys(key string) (Screen, tea.Cmd) {
 	jumpTop := pressedGG(&m.pendingG, key)
@@ -31,9 +31,9 @@ func (m DailyReviewModel) updateTodaysKeys(key string) (Screen, tea.Cmd) {
 		return m.leave()
 	case "?":
 		m.showHelp = true
-	case practiseTodaysKeysKey:
+	case practiseTodaysCardsKey:
 		if m.canPractise() {
-			return newPractice(m.review.PracticeTodaysKeys(), m), nil
+			return newPractice(m.review.PracticeTodaysCards(), m), nil
 		}
 	case pullNextRationKey:
 		m.review.PullNextRation()
@@ -61,7 +61,7 @@ func (m DailyReviewModel) updateTodaysKeys(key string) (Screen, tea.Cmd) {
 func (m DailyReviewModel) todaysKeysBindings() []binding {
 	bindings := append([]binding{}, todaysKeysScrollBindings...)
 	if m.canPractise() {
-		bindings = append(bindings, binding{practiseTodaysKeysKey, "practise Today's keys again (Progress unchanged)"})
+		bindings = append(bindings, binding{practiseTodaysCardsKey, "practise today's cards again (Progress unchanged)"})
 	}
 	if !m.review.CaughtUp() {
 		bindings = append(bindings, binding{pullNextRationKey, "pull the next Ration of New cards"})
@@ -73,7 +73,7 @@ func (m DailyReviewModel) todaysKeysBindings() []binding {
 	return append(bindings, binding{"q / esc / enter", "quit"})
 }
 
-func (m DailyReviewModel) canPractise() bool { return len(m.review.TodaysKeys()) > 0 }
+func (m DailyReviewModel) canPractise() bool { return len(m.review.TodaysCards()) > 0 }
 
 func (m DailyReviewModel) todaysKeysLines() []string {
 	cards := m.review.TodaysKeys()
@@ -136,7 +136,7 @@ func (m DailyReviewModel) todaysKeysHalfPage() int {
 func (m DailyReviewModel) todaysKeysView() string {
 	cards := m.review.TodaysKeys()
 	title := lipgloss.NewStyle().Bold(true).Foreground(goodCol).Render("✓ Today's keys") +
-		dimStyle.Render("  ·  "+itoa(len(cards))+" introduced today")
+		dimStyle.Render("  ·  "+itoa(len(cards))+" introduced today"+m.dueCardsReviewedNote())
 
 	lines := m.todaysKeysLines()
 	body := window(lines, m.keysOffset, m.todaysKeysViewportHeight())
@@ -152,6 +152,17 @@ func (m DailyReviewModel) todaysKeysView() string {
 	return lipgloss.JoinVertical(lipgloss.Left, view...)
 }
 
+func (m DailyReviewModel) dueCardsReviewedNote() string {
+	switch reviewed := m.review.DueCardsReviewedToday(); reviewed {
+	case 0:
+		return ""
+	case 1:
+		return "  ·  1 Due card reviewed"
+	default:
+		return "  ·  " + itoa(reviewed) + " Due cards reviewed"
+	}
+}
+
 func (m DailyReviewModel) caughtUpLine() string {
 	line := "All caught up: nothing is Due and no New cards are left in the Deck."
 	if next, ok := m.review.NextDue(); ok {
@@ -164,7 +175,7 @@ func (m DailyReviewModel) todaysKeysHint() string {
 	sep := faintStyle.Render("   ·   ")
 	hint := keyHint("j/k", "scroll") + sep
 	if m.canPractise() {
-		hint += keyHint(practiseTodaysKeysKey, "practise") + sep
+		hint += keyHint(practiseTodaysCardsKey, "practise") + sep
 	}
 	if !m.review.CaughtUp() {
 		hint += keyHint(pullNextRationKey, "next Ration") + sep

@@ -318,7 +318,7 @@ func TestTheTerminalDecidesWhichCardsOfADailyReviewAndItsPracticeRoundAreTyped(t
 			t.Errorf("setup: Answer %s in %v dealt %d cards, want %d", tt.answer, tt.terminal, dealt, want)
 		}
 
-		practice := r.PracticeTodaysKeys()
+		practice := r.PracticeTodaysCards()
 		practised := 0
 		for !practice.Done() {
 			card, _ := practice.Current()
@@ -330,8 +330,8 @@ func TestTheTerminalDecidesWhichCardsOfADailyReviewAndItsPracticeRoundAreTyped(t
 			practice.FlipInstead()
 			practice.Grade(true)
 		}
-		if want := len(deck) - 3; practised != want {
-			t.Errorf("setup: Answer %s in %v practised %d cards, want the %d of Today's keys", tt.answer, tt.terminal, practised, want)
+		if want := len(deck); practised != want {
+			t.Errorf("setup: Answer %s in %v practised %d cards, want all %d answered today", tt.answer, tt.terminal, practised, want)
 		}
 	}
 }

@@ -130,7 +130,7 @@ func drillsFromTheMenu(t *testing.T, answer core.Answer) map[string]Screen {
 		"a Deck Run":       start(core.ActivityDeckRun),
 		"Endless Mode":     start(core.ActivityEndless),
 		"a Daily Review":   send(start(core.ActivityDailyReview), pullNextRationKey),
-		"a practice round": send(todaysKeys, practiseTodaysKeysKey),
+		"a practice round": send(todaysKeys, practiseTodaysCardsKey),
 	}
 }
 

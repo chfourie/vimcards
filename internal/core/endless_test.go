@@ -145,7 +145,7 @@ func TestEveryDrillButEndlessModeSelfGrades(t *testing.T) {
 	review.PullNextRation()
 	endless := NewEndlessRun(deck, rand.NewPCG(1, 2), FirstSideDescription, AnswerType)
 
-	if !run.SelfGrades() || !review.SelfGrades() || !review.PracticeTodaysKeys().SelfGrades() {
+	if !run.SelfGrades() || !review.SelfGrades() || !review.PracticeTodaysCards().SelfGrades() {
 		t.Error("a Deck Run, a Daily Review and a practice round Self-grade the cards that are flipped")
 	}
 	if endless.SelfGrades() {

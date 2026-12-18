@@ -18,6 +18,10 @@ type CardProgress struct {
 
 func (p CardProgress) isDue(today Date) bool { return !today.Before(p.Due) }
 
+// lastAnswered is the day of the answer that put the card in its Box: a card
+// is always Due its Box's wait after that day.
+func (p CardProgress) lastAnswered() Date { return p.Due.AddDays(-boxWaitDays[p.Box]) }
+
 // Progress holds the CardProgress of every card ever reviewed in a Daily
 // Review, including cards no longer in the Deck. A card with no entry is New.
 type Progress map[Identity]CardProgress

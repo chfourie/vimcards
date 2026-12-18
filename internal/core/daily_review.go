@@ -169,12 +169,21 @@ func (r *DailyReview) Progress() Progress { return r.progress.clone() }
 // the latest grade.
 func (r *DailyReview) TodaysKeys() Deck { return TodaysKeys(r.deck, r.progress, r.today) }
 
-// PracticeTodaysKeys starts a practice round over Today's keys: a Deck Run,
+// TodaysCards lists the cards of the session's Deck answered today, as of the
+// latest grade: the Due cards reviewed and the New cards introduced.
+func (r *DailyReview) TodaysCards() Deck { return TodaysCards(r.deck, r.progress, r.today) }
+
+// DueCardsReviewedToday counts today's cards that were not introduced today.
+func (r *DailyReview) DueCardsReviewedToday() int {
+	return len(r.TodaysCards()) - len(r.TodaysKeys())
+}
+
+// PracticeTodaysCards starts a practice round over today's cards: a Deck Run,
 // description side first, shuffled with the review's random source. It is
 // ephemeral like any Deck Run, so its grades never touch Progress. Its cards
 // are answered per the review's Answer setting, in the review's terminal.
-func (r *DailyReview) PracticeTodaysKeys() *DeckRun {
-	run := NewDeckRun(r.TodaysKeys(), r.rng, FirstSideDescription, r.setting)
+func (r *DailyReview) PracticeTodaysCards() *DeckRun {
+	run := NewDeckRun(r.TodaysCards(), r.rng, FirstSideDescription, r.setting)
 	run.InTerminal(r.terminal)
 	return run
 }

@@ -141,13 +141,13 @@ func TestADrillStartedFromTheMenuGoesByWhatTheTerminalAnswered(t *testing.T) {
 }
 
 func TestAPracticeRoundGoesByWhatTheTerminalAnswered(t *testing.T) {
-	toPractice := []tea.Msg{key("enter"), key(pullNextRationKey), key(" "), key("y"), key(practiseTodaysKeysKey)}
+	toPractice := []tea.Msg{key("enter"), key(pullNextRationKey), key(" "), key("y"), key(practiseTodaysCardsKey)}
 
 	classic := after(running(protocolMenu(core.ActivityDailyReview)), toPractice...)
 	shows(t, classic.screen, "Practice", "Jump forward", "flip")
 	hides(t, classic.screen, "type the keys")
 
-	toPractice = []tea.Msg{key("enter"), key(pullNextRationKey), ctrlI, key(" "), key(practiseTodaysKeysKey)}
+	toPractice = []tea.Msg{key("enter"), key(pullNextRationKey), ctrlI, key(" "), key(practiseTodaysCardsKey)}
 	kitty := after(running(protocolMenu(core.ActivityDailyReview), kittyAnswer), toPractice...)
 	shows(t, kitty.screen, "Practice", "Jump forward", "type the keys")
 	hides(t, kitty.screen, "flip")

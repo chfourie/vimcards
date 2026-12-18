@@ -13,7 +13,7 @@ func TestAPracticeRoundOfATypedDailyReviewIsTypedAndLeavesProgressUnchanged(t *t
 	before := r.Progress()
 	todays := deckKeys(r.TodaysKeys())
 
-	run := r.PracticeTodaysKeys()
+	run := r.PracticeTodaysCards()
 	missedOnce := map[string]bool{}
 	var dealt []string
 	for !run.Done() {
